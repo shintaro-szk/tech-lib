@@ -43,6 +43,12 @@ namespace TechLib
             if (matCache.TryGetValue(key, out m) && m != null) return m;
             if (baseMaterial == null)
             {
+                // Resources/Materials/LitBase keeps the plain (no emission) Lit shader variant in builds.
+                // Without a material asset like it, a build keeps only the emission variant and plain surfaces render magenta.
+                baseMaterial = Resources.Load<Material>("Materials/LitBase");
+            }
+            if (baseMaterial == null)
+            {
                 var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 baseMaterial = tmp.GetComponent<Renderer>().sharedMaterial;
                 Object.Destroy(tmp);

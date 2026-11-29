@@ -33,11 +33,14 @@ namespace TechLib
             {
                 if (font == null)
                 {
+#if !UNITY_WEBGL || UNITY_EDITOR
+                    // A browser has no system fonts, so the web build skips this lookup.
                     foreach (var family in new[] { "Segoe UI", "Arial", "Verdana" })
                     {
                         fallback = TMP_FontAsset.CreateFontAsset(family, "Regular", 90);
                         if (fallback != null) break;
                     }
+#endif
                     // A web browser gives no system fonts. Use the font that TextMesh Pro ships in the project.
                     if (fallback == null) fallback = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
                     var pixel = Resources.Load<Font>("Fonts/PixelifySans");

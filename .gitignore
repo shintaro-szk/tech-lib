@@ -12,6 +12,10 @@
 # Unity asset store tools
 /[Aa]ssets/AssetStoreTools*
 
+# Report that the Performance Testing package writes during each build
+/[Aa]ssets/[Rr]esources/PerformanceTestRun*
+/[Aa]ssets/[Rr]esources.meta
+
 # IDE and solution files (Unity makes them again)
 .vs/
 .vscode/
