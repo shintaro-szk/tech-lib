@@ -1,0 +1,332 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TechLib
+{
+    /// <summary>All on-screen UI of the Library scene: HUD plus modal panels.</summary>
+    public partial class LibraryUI : MonoBehaviour
+    {
+        Canvas hud;
+        Canvas overlay;
+        public ModalHost Modal { get; private set; }
+
+        GameObject requestPanel, tutorialPanel;
+        TextMeshProUGUI requestWho, requestText, promptText, holdingText, toastText, tutorialText;
+        GameObject toastPanel;
+        Image crosshair;
+        Coroutine toastRoutine;
+
+        public bool ModalOpen { get { return Modal != null && Modal.IsOpen; } }
+
+        public void Build()
+        {
+            hud = UIKit.MakeCanvas("HUD", 0);
+            hud.transform.SetParent(transform, false);
+            overlay = UIKit.MakeCanvas("Overlay", 20);
+            overlay.transform.SetParent(transform, false);
+            Modal = new ModalHost(overlay);
+
+            // pixel crosshair (a small gold diamond)
+            crosshair = UIKit.MakePanel(hud.transform, "Crosshair", new Color(1f, 0.9f, 0.6f, 0.8f));
+            crosshair.rectTransform.anchorMin = crosshair.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            crosshair.rectTransform.sizeDelta = new Vector2(8f, 8f);
+            crosshair.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+            // Request panel (top): parchment "Dialogue" box like the reference UI sheet
+            var rp = UIKit.MakeParchment(hud.transform, "Request");
+            rp.rectTransform.anchorMin = rp.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            rp.rectTransform.pivot = new Vector2(0.5f, 1f);
+            rp.rectTransform.anchoredPosition = new Vector2(0f, -40f);
+            rp.rectTransform.sizeDelta = new Vector2(1240f, 180f);
+            var vlg = rp.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(44, 90, 34, 22);
+            vlg.spacing = 4f;
+            vlg.childControlWidth = vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            FitHeightToText(rp, 180f);
+            requestWho = UIKit.MakeTab(rp.transform, "Dialogue", 420f);
+            requestText = UIKit.MakeText(rp.transform, "", 31f, UIKit.InkColor, TextAlignmentOptions.Left);
+            var rl = UIKit.MakeIcon(rp.transform, PixelArt.Lantern, 5f);
+            rl.rectTransform.anchorMin = rl.rectTransform.anchorMax = new Vector2(1f, 1f);
+            rl.rectTransform.anchoredPosition = new Vector2(-46f, -10f);
+            var ri = UIKit.MakeIcon(rp.transform, PixelArt.Ivy, 5f);
+            ri.rectTransform.anchorMin = ri.rectTransform.anchorMax = new Vector2(0f, 1f);
+            ri.rectTransform.anchoredPosition = new Vector2(10f, -6f);
+            requestPanel = rp.gameObject;
+            requestPanel.SetActive(false);
+
+            // Tutorial panel (left): parchment "Hint" box
+            var tp = UIKit.MakeParchment(hud.transform, "Tutorial");
+            tp.rectTransform.anchorMin = tp.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            tp.rectTransform.pivot = new Vector2(0f, 0.5f);
+            tp.rectTransform.anchoredPosition = new Vector2(24f, 40f);
+            tp.rectTransform.sizeDelta = new Vector2(450f, 340f);
+            var tlg = tp.gameObject.AddComponent<VerticalLayoutGroup>();
+            tlg.padding = new RectOffset(32, 32, 40, 24);
+            tlg.spacing = 8f;
+            tlg.childControlWidth = tlg.childControlHeight = true;
+            tlg.childForceExpandWidth = true;
+            tlg.childForceExpandHeight = false;
+            FitHeightToText(tp, 200f);
+            UIKit.MakeTab(tp.transform, "Hint", 140f);
+            tutorialText = UIKit.MakeText(tp.transform, "", 25f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
+            var tl = UIKit.MakeIcon(tp.transform, PixelArt.Lantern, 4f);
+            tl.rectTransform.anchorMin = tl.rectTransform.anchorMax = new Vector2(1f, 1f);
+            tl.rectTransform.anchoredPosition = new Vector2(-36f, -8f);
+            tutorialPanel = tp.gameObject;
+            tutorialPanel.SetActive(false);
+
+            promptText = UIKit.MakeText(hud.transform, "", 32f, UIKit.TextColor);
+            promptText.rectTransform.anchorMin = new Vector2(0.2f, 0.36f);
+            promptText.rectTransform.anchorMax = new Vector2(0.8f, 0.46f);
+            promptText.rectTransform.offsetMin = promptText.rectTransform.offsetMax = Vector2.zero;
+
+            holdingText = UIKit.MakeText(hud.transform, "", 28f, UIKit.AccentColor, TextAlignmentOptions.Left);
+            holdingText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            holdingText.rectTransform.anchorMax = new Vector2(0.55f, 0f);
+            holdingText.rectTransform.pivot = new Vector2(0f, 0f);
+            holdingText.rectTransform.anchoredPosition = new Vector2(30f, 20f);
+            holdingText.rectTransform.sizeDelta = new Vector2(0f, 80f);
+
+            var help = UIKit.MakeText(hud.transform, "WASD move | Space jump | E interact | R read | Q put back | J journal | Esc pause", 24f, UIKit.MutedColor, TextAlignmentOptions.Right);
+            help.rectTransform.anchorMin = new Vector2(0.45f, 0f);
+            help.rectTransform.anchorMax = new Vector2(1f, 0f);
+            help.rectTransform.pivot = new Vector2(1f, 0f);
+            help.rectTransform.anchoredPosition = new Vector2(-30f, 20f);
+            help.rectTransform.sizeDelta = new Vector2(0f, 40f);
+
+            // Notification bar (wood, with an open-book icon) for toasts
+            var tb = UIKit.MakeWood(hud.transform, "Notification");
+            tb.rectTransform.anchorMin = tb.rectTransform.anchorMax = new Vector2(0.5f, 0.2f);
+            tb.rectTransform.sizeDelta = new Vector2(1300f, 110f);
+            var bookIcon = UIKit.MakeIcon(tb.transform, PixelArt.OpenBook, 5f);
+            bookIcon.rectTransform.anchorMin = bookIcon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            bookIcon.rectTransform.anchoredPosition = new Vector2(70f, 0f);
+            toastText = UIKit.MakeText(tb.transform, "", 30f, UIKit.TextColor);
+            UIKit.Stretch(toastText.rectTransform, 18f);
+            toastText.margin = new Vector4(110f, 0f, 30f, 0f);
+            toastPanel = tb.gameObject;
+            toastPanel.SetActive(false);
+
+            BuildScoreHud();
+        }
+
+        /// <summary>The parchment grows (or shrinks, down to minHeight) to fit its text, so text never spills out.</summary>
+        static void FitHeightToText(Image panel, float minHeight)
+        {
+            panel.gameObject.AddComponent<LayoutElement>().minHeight = minHeight;
+            var fitter = panel.gameObject.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+
+        // ---------- HUD ----------
+
+        public void ShowRequest(string who, string text)
+        {
+            requestWho.text = who;
+            requestText.text = "\"" + text + "\"";
+            requestPanel.SetActive(true);
+            if (requestPanel.GetComponent<UIAppear>() == null) requestPanel.AddComponent<UIAppear>();
+            Typewriter.Play(requestText, 70f);
+        }
+
+        public void HideRequest() { requestPanel.SetActive(false); }
+
+        public void SetPrompt(string text)
+        {
+            promptText.text = text ?? "";
+            crosshair.color = string.IsNullOrEmpty(text) ? new Color(1f, 0.9f, 0.6f, 0.7f) : UIKit.AccentColor;
+            crosshair.rectTransform.sizeDelta = string.IsNullOrEmpty(text) ? new Vector2(8f, 8f) : new Vector2(12f, 12f);
+        }
+
+        public void SetHolding(TopicData topic)
+        {
+            holdingText.text = topic == null ? "" : "Holding: " + topic.Title + "\n<size=75%><color=#c9a66a>R read  |  Q put back</color></size>";
+        }
+
+        public void SetTutorial(string text)
+        {
+            bool on = !string.IsNullOrEmpty(text);
+            if (tutorialPanel.activeSelf != on) tutorialPanel.SetActive(on);
+            if (on && tutorialText.text != text) tutorialText.text = text;
+        }
+
+        public void SetHudVisible(bool visible)
+        {
+            hud.enabled = visible;
+        }
+
+        public void Toast(string message, float seconds = 3f)
+        {
+            if (toastRoutine != null) StopCoroutine(toastRoutine);
+            toastRoutine = StartCoroutine(ToastRoutine(message, seconds));
+        }
+
+        IEnumerator ToastRoutine(string message, float seconds)
+        {
+            toastText.text = message;
+            toastPanel.SetActive(true);
+            var appear = toastPanel.GetComponent<UIAppear>();
+            if (appear != null) Destroy(appear);
+            toastPanel.AddComponent<UIAppear>();
+            Typewriter.Play(toastText, 90f);
+            yield return new WaitForSecondsRealtime(seconds);
+            toastText.text = "";
+            toastPanel.SetActive(false);
+        }
+
+        public void CloseModal() { Modal.Close(); }
+
+        // ---------- Modals ----------
+
+        public void ShowReader(TopicData topic, string primaryLabel, Action onPrimary, string secondaryLabel, Action onSecondary)
+        {
+            AudioManager.Play(Sfx.PageTurn);
+            var p = Modal.Open(topic.Title, 1100f, 740f);
+            UIKit.MakeText(p, topic.Category.Label() + "  |  Level " + topic.Level, 26f, UIKit.MutedColor);
+            var page = UIKit.MakeParchment(p, "Page");
+            page.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            var body = UIKit.MakeText(page.transform, topic.BookText, 31f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
+            UIKit.Stretch(body.rectTransform, 40f);
+
+            var row = UIKit.MakeRow(p, 70f);
+            if (onPrimary != null) UIKit.MakeButton(row, primaryLabel, onPrimary, 70f, 30f);
+            UIKit.MakeButton(row, secondaryLabel, onSecondary, 70f, 30f);
+        }
+
+        public void ShowFollowUp(string patronName, FollowUp q, Action onCorrect, Action onWrong)
+        {
+            var p = Modal.Open(patronName + " has a question", 1100f, 720f);
+            var question = UIKit.MakeText(p, "Thanks for the book! I skimmed it already. " + q.Question, 34f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
+            Typewriter.Play(question, 80f);
+            var feedback = UIKit.MakeText(p, "", 28f, UIKit.MutedColor);
+            feedback.gameObject.AddComponent<LayoutElement>().preferredHeight = 50f;
+
+            for (int i = 0; i < q.Choices.Length; i++)
+            {
+                int index = i;
+                Button btn = null;
+                btn = UIKit.MakeButton(p, q.Choices[i], () =>
+                {
+                    if (index == q.CorrectIndex)
+                    {
+                        AudioManager.Play(Sfx.Correct);
+                        onCorrect();
+                    }
+                    else
+                    {
+                        AudioManager.Play(Sfx.Wrong, 0.7f);
+                        if (onWrong != null) onWrong();
+                        btn.interactable = false;
+                        feedback.text = "Hmm, not quite. Think about what the book said and try again.";
+                    }
+                }, 70f, 30f);
+            }
+        }
+
+        public void ShowExplanation(TopicData topic, Action onContinue)
+        {
+            var p = Modal.Open(topic.Title, 1100f, 720f);
+            UIKit.MakeText(p, "Did you know?", 30f, UIKit.MutedColor);
+            var body = UIKit.MakeText(p, topic.Explanation, 34f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
+            body.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            Typewriter.Play(body, 120f);
+            UIKit.MakeText(p, "Added to your journal (J).", 24f, UIKit.AccentColor);
+            UIKit.MakeButton(p, "Continue", onContinue, 70f, 32f);
+        }
+
+        public void ShowPause(Action onResume, Action onJournal, Action onShop, Action onSettings, Action onLeave)
+        {
+            var p = Modal.Open("Paused", 640f, 690f);
+            UIKit.MakeButton(p, "Resume", onResume, 70f, 32f);
+            UIKit.MakeButton(p, "Journal", onJournal, 70f, 32f);
+            UIKit.MakeButton(p, "Library Shop", onShop, 70f, 32f);
+            UIKit.MakeButton(p, "Settings", onSettings, 70f, 32f);
+            UIKit.MakeButton(p, "Leave Library", onLeave, 70f, 32f);
+        }
+
+        /// <summary>Catalog terminal: keyword search that answers with a shelf location.</summary>
+        public void ShowCatalog(Func<string, List<TopicData>> search, Func<TopicData, string> location, Action onClose)
+        {
+            var p = Modal.Open("Library Catalog", 1100f, 820f);
+            UIKit.MakeText(p, "Type a keyword (for example: memory, web, password, loop).", 26f, UIKit.MutedColor);
+            var results = UIKit.MakeRect(p, "Results");
+            results.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            var rl = results.gameObject.AddComponent<VerticalLayoutGroup>();
+            rl.spacing = 8f;
+            rl.childControlWidth = rl.childControlHeight = true;
+            rl.childForceExpandWidth = true;
+            rl.childForceExpandHeight = false;
+
+            Action<string> refresh = query =>
+            {
+                for (int i = results.childCount - 1; i >= 0; i--) Destroy(results.GetChild(i).gameObject);
+                if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2)
+                {
+                    UIKit.MakeText(results, "Results will appear here.", 26f, UIKit.MutedColor, TextAlignmentOptions.Left);
+                    return;
+                }
+                var found = search(query);
+                if (found.Count == 0)
+                {
+                    UIKit.MakeText(results, "No books found. Try a different word.", 26f, UIKit.MutedColor, TextAlignmentOptions.Left);
+                    return;
+                }
+                for (int i = 0; i < found.Count && i < 7; i++)
+                {
+                    var t = UIKit.MakeText(results, "<b>" + found[i].Title + "</b>\n<size=80%><color=#f2b84b>" + location(found[i]) + "</color></size>", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
+                    t.gameObject.AddComponent<LayoutElement>().preferredHeight = 70f;
+                }
+            };
+
+            var input = UIKit.MakeInputField(p, "Search topics...", v => refresh(v));
+            input.transform.SetSiblingIndex(results.GetSiblingIndex());   // hint, [input], results
+            refresh("");
+            UIKit.MakeButton(p, "Close", onClose, 60f, 28f);
+            input.ActivateInputField();
+        }
+
+        /// <summary>Journal: finished topics by category with completion bars. No scores.</summary>
+        public void ShowJournal(Category? openCategory, Action<TopicData, Category> onRead, Action onClose)
+        {
+            var learned = SaveSystem.Data.learnedIds;
+            if (openCategory == null)
+            {
+                var p = Modal.Open("Librarian's Journal", 1000f, 900f);
+                UIKit.MakeText(p, learned.Count + " of " + TopicDatabase.All.Count + " topics learned", 28f, UIKit.MutedColor);
+                foreach (Category c in Enum.GetValues(typeof(Category)))
+                {
+                    var cat = c;
+                    var topics = TopicDatabase.ByCategory(c);
+                    int done = 0;
+                    foreach (var t in topics) if (learned.Contains(t.Id)) done++;
+                    UIKit.MakeButton(p, c.Label() + "   " + done + " / " + topics.Count, () => ShowJournal(cat, onRead, onClose), 58f, 28f);
+                    UIKit.MakeProgressBar(p, topics.Count == 0 ? 0f : done / (float)topics.Count, c.ShelfColor());
+                }
+                UIKit.AddSpacer(p, 4f);
+                var row = UIKit.MakeRow(p, 60f);
+                UIKit.MakeButton(row, "Badges & Stats", () => ShowBadges(() => ShowJournal(null, onRead, onClose)), 60f, 28f);
+                UIKit.MakeButton(row, "Close", onClose, 60f, 28f);
+            }
+            else
+            {
+                var c = openCategory.Value;
+                var p = Modal.Open(c.Label(), 1000f, 900f);
+                UIKit.MakeText(p, "Select a learned topic to read it again.", 26f, UIKit.MutedColor);
+                foreach (var t in TopicDatabase.ByCategory(c))
+                {
+                    var topic = t;
+                    bool known = learned.Contains(t.Id);
+                    var b = UIKit.MakeButton(p, known ? t.Title : "? ? ?   (not learned yet)", known ? (Action)(() => onRead(topic, c)) : null, 58f, 27f);
+                    b.interactable = known;
+                }
+                UIKit.MakeButton(p, "Back", () => ShowJournal(null, onRead, onClose), 60f, 28f);
+            }
+        }
+    }
+}

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <style>
+    :root {
+      --page-bg: #1e1108;      /* PixelArt.Outline */
+      --panel-bg: #2e1a0c;     /* PixelArt.WoodDeep */
+      --rim: #c08245;          /* PixelArt.WoodRim */
+      --accent: #f2b84b;       /* PixelArt.Gold */
+      --text: #f6dfa8;         /* PixelArt.Cream */
+      --muted: #c9a66a;        /* PixelArt.ParchmentDark */
+    }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--page-bg); }
+    #unity-canvas { display: block; width: 100%; height: 100%; background: var(--page-bg); outline: none; }
+    #loading {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(420px, 80vw); padding: 20px 24px;
+      background: var(--panel-bg); border: 4px solid var(--rim); box-shadow: 0 0 0 4px var(--page-bg);
+      color: var(--text); font: 16px/1.4 Consolas, "Courier New", monospace; text-align: center;
+      image-rendering: pixelated;
+    }
+    #loading h1 { margin: 0 0 12px; font-size: 22px; letter-spacing: 2px; color: var(--accent); }
+    #bar { height: 14px; border: 2px solid var(--rim); background: var(--page-bg); }
+    #bar-fill { height: 100%; width: 0%; background: var(--accent); }
+    #status { margin-top: 10px; font-size: 13px; color: var(--muted); }
+    #loading.error #status { color: var(--text); }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading" role="status" aria-live="polite">
+    <h1>TECH LIBRARY</h1>
+    <div id="bar"><div id="bar-fill"></div></div>
+    <div id="status">Opening the library... Use a keyboard and a mouse to play.</div>
+  </div>
+  <script>
+    var canvas = document.querySelector("#unity-canvas");
+    var loading = document.querySelector("#loading");
+    var fill = document.querySelector("#bar-fill");
+    var status = document.querySelector("#status");
+
+    var config = {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+      workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+      memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+    };
+
+    var script = document.createElement("script");
+    script.src = "Build/{{{ LOADER_FILENAME }}}";
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (progress) {
+        fill.style.width = Math.round(progress * 100) + "%";
+      }).then(function () {
+        loading.remove();
+        canvas.focus();
+      }).catch(function (message) {
+        loading.classList.add("error");
+        status.textContent = "The game could not start: " + message;
+      });
+    };
+    script.onerror = function () {
+      loading.classList.add("error");
+      status.textContent = "The game files could not load. Reload the page to try again.";
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
