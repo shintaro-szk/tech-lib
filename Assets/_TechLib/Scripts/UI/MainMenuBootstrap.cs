@@ -176,7 +176,8 @@ namespace TechLib
                 "Browse the shelves, read the right book, hand it over, answer the patron's question and read the short explanation that follows.\n\n" +
                 "Earn points and coins for every patron: bonuses for the right book and answer on the first try, for speed and for perfect streaks. Mistakes never cost points. " +
                 "Spend coins on library upgrades, collect badges and climb the ranks from Intern to IT Sage.\n\n" +
-                "<b>Controls:</b> WASD move | Mouse look | Space jump | E pick up / interact | R read | Q put back | J journal | Esc pause\n\n" +
+                "<b>Controls:</b> WASD move | Mouse look | Space jump | E pick up / interact | R read | Q put back | J journal | Esc pause\n" +
+                "<b>Touch:</b> left stick move | swipe right side to look | USE, JUMP, READ, PUT BACK, JOURNAL and PAUSE buttons\n\n" +
                 "<size=80%>Font: Pixelify Sans (SIL Open Font License).</size>",
                 26f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
             UIKit.Stretch(body.rectTransform, 36f);

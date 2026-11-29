@@ -157,9 +157,21 @@ namespace TechLib
             canvas.sortingOrder = sortingOrder;
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.referenceResolution = ReferenceResolution();
             scaler.matchWidthOrHeight = 0.5f;
             return canvas;
+        }
+
+        /// <summary>
+        /// The UI is designed for 1920 x 1080. On a small physical screen (a phone) the UI uses a smaller
+        /// reference, so text and buttons are about 1.33 times larger. ModalFit keeps pop-ups on the screen.
+        /// </summary>
+        static Vector2 ReferenceResolution()
+        {
+            const float SmallScreenInches = 4.5f;   // physical height of the short side
+            float dpi = Screen.dpi;
+            bool small = dpi > 0f ? Mathf.Min(Screen.width, Screen.height) / dpi < SmallScreenInches : Application.isMobilePlatform;
+            return small ? new Vector2(1440, 810) : new Vector2(1920, 1080);
         }
 
         static void EnsureEventSystem()
@@ -595,7 +607,7 @@ namespace TechLib
             UIKit.MakeSlider(panel, 0f, 1f, data.musicVolume, v => { data.musicVolume = v; SaveSystem.ApplySettings(); });
             UIKit.MakeText(panel, "Sound effects", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
             UIKit.MakeSlider(panel, 0f, 1f, data.sfxVolume, v => { data.sfxVolume = v; SaveSystem.ApplySettings(); });
-            UIKit.MakeText(panel, "Mouse sensitivity", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
+            UIKit.MakeText(panel, "Look sensitivity", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
             UIKit.MakeSlider(panel, 0.05f, 0.4f, data.sensitivity, v => data.sensitivity = v);
 
             UIKit.AddSpacer(panel, 4f);

@@ -19,6 +19,11 @@ namespace TechLib
         GameObject toastPanel;
         Image crosshair;
         Coroutine toastRoutine;
+        TextMeshProUGUI helpLine;
+        bool touchLayout;
+
+        /// <summary>On-screen controls for touch screens.</summary>
+        public TouchControls Touch { get; private set; }
 
         public bool ModalOpen { get { return Modal != null && Modal.IsOpen; } }
 
@@ -93,7 +98,7 @@ namespace TechLib
             holdingText.rectTransform.anchoredPosition = new Vector2(30f, 20f);
             holdingText.rectTransform.sizeDelta = new Vector2(0f, 80f);
 
-            var help = UIKit.MakeText(hud.transform, "WASD move | Space jump | E interact | R read | Q put back | J journal | Esc pause", 24f, UIKit.MutedColor, TextAlignmentOptions.Right);
+            var help = helpLine = UIKit.MakeText(hud.transform, "WASD move | Space jump | E interact | R read | Q put back | J journal | Esc pause", 24f, UIKit.MutedColor, TextAlignmentOptions.Right);
             help.rectTransform.anchorMin = new Vector2(0.45f, 0f);
             help.rectTransform.anchorMax = new Vector2(1f, 0f);
             help.rectTransform.pivot = new Vector2(1f, 0f);
@@ -114,6 +119,39 @@ namespace TechLib
             toastPanel.SetActive(false);
 
             BuildScoreHud();
+
+            Touch = gameObject.AddComponent<TouchControls>();
+            Touch.Build();
+        }
+
+        /// <summary>
+        /// Touch layout: hides the keyboard help line and moves the Hint panel to the top left,
+        /// away from the joystick area.
+        /// </summary>
+        public void SetTouchLayout(bool touch)
+        {
+            if (touch == touchLayout) return;
+            touchLayout = touch;
+            helpLine.gameObject.SetActive(!touch);
+            // the notice bar moves up, above the JUMP and USE buttons
+            var toast = (RectTransform)toastPanel.transform;
+            toast.anchorMin = toast.anchorMax = new Vector2(0.5f, touch ? 0.36f : 0.2f);
+            var rt = (RectTransform)tutorialPanel.transform;
+            if (touch)
+            {
+                // smaller, and in the top left below the Dialogue panel, so it covers less of the joystick area
+                rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+                rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(20f, -236f);
+                rt.localScale = new Vector3(0.8f, 0.8f, 1f);
+            }
+            else
+            {
+                rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+                rt.pivot = new Vector2(0f, 0.5f);
+                rt.anchoredPosition = new Vector2(24f, 40f);
+                rt.localScale = Vector3.one;
+            }
         }
 
         /// <summary>The parchment grows (or shrinks, down to minHeight) to fit its text, so text never spills out.</summary>
@@ -146,7 +184,8 @@ namespace TechLib
 
         public void SetHolding(TopicData topic)
         {
-            holdingText.text = topic == null ? "" : "Holding: " + topic.Title + "\n<size=75%><color=#c9a66a>R read  |  Q put back</color></size>";
+            string keys = TouchInput.Active ? "Tap READ or PUT BACK" : "R read  |  Q put back";
+            holdingText.text = topic == null ? "" : "Holding: " + topic.Title + "\n<size=75%><color=#c9a66a>" + keys + "</color></size>";
         }
 
         public void SetTutorial(string text)

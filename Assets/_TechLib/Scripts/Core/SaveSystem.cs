@@ -103,6 +103,8 @@ namespace TechLib
                 string raw = ReadRaw();
                 if (!string.IsNullOrEmpty(raw))
                     data = JsonUtility.FromJson<SaveData>(raw) ?? new SaveData();
+                else if (Application.isMobilePlatform)
+                    data.pixelSize = 3;   // first start on a phone or tablet: the Retro style is cheaper to render
             }
             catch (Exception e)
             {

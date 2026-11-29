@@ -20,6 +20,7 @@ namespace TechLib
         const float CoyoteTime = 0.12f;   // can still jump just after walking off an edge
         const float JumpBuffer = 0.15f;   // a press just before landing still jumps
         const float StickToGround = -2f;
+        const float TouchLookFactor = 0.8f;   // a full-height swipe turns about 130 degrees at the default sensitivity
 
         CharacterController cc;
         float pitch;
@@ -45,8 +46,10 @@ namespace TechLib
         public void SetControl(bool on)
         {
             controllable = on;
-            Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !on;
+            // A touch screen has no mouse to lock, and mobile browsers reject the lock request.
+            bool lockMouse = on && !TouchInput.Active;
+            Cursor.lockState = lockMouse ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !lockMouse;
         }
 
         /// <summary>Asks for a jump; it happens as soon as the player is (or just was) on the ground.</summary>
@@ -65,22 +68,32 @@ namespace TechLib
                 cameraBaseSet = true;
             }
 
-            // ---- input (only with control and window focus; gravity keeps working while a pop-up is open) ----
+            // ---- input: keyboard and mouse (with window focus) plus touch; gravity keeps working while a pop-up is open ----
             Vector3 wish = Vector3.zero;
-            var mouse = Mouse.current;
-            var kb = Keyboard.current;
-            if (controllable && mouse != null && kb != null && Application.isFocused)
+            Vector2 touchLook = TouchInput.ConsumeLook();
+            if (controllable)
             {
-                Vector2 look = mouse.delta.ReadValue() * SaveSystem.Data.sensitivity;
+                var mouse = Mouse.current;
+                var kb = Keyboard.current;
+                bool focused = Application.isFocused;
+
+                Vector2 look = touchLook * SaveSystem.Data.sensitivity * TouchLookFactor;
+                // Browsers send fake mouse moves for touches, so the mouse does not turn the view in touch mode.
+                if (mouse != null && focused && !TouchInput.Active) look += mouse.delta.ReadValue() * SaveSystem.Data.sensitivity;
                 transform.Rotate(0f, look.x, 0f);
                 pitch = Mathf.Clamp(pitch - look.y, -80f, 80f);
                 cameraTransform.localEulerAngles = new Vector3(pitch, 0f, 0f);
 
-                float x = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
-                float z = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
-                wish = transform.right * x + transform.forward * z;
+                Vector2 move = TouchInput.Move;
+                if (kb != null && focused)
+                {
+                    move.x += (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
+                    move.y += (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
+                    if (kb.spaceKey.wasPressedThisFrame) Jump();
+                }
+                if (TouchInput.Consume(TouchAction.Jump)) Jump();
+                wish = transform.right * move.x + transform.forward * move.y;
                 if (wish.sqrMagnitude > 1f) wish.Normalize();
-                if (kb.spaceKey.wasPressedThisFrame) Jump();
             }
 
             float dt = Time.deltaTime;

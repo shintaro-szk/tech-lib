@@ -235,8 +235,14 @@ namespace TechLib
             if (phase == Phase.Request && patronAtDesk && (state == GameState.Walking || state == GameState.Terminal))
                 score.Tick(Time.deltaTime);
 
+            // touch screens: show the on-screen controls only while the player can walk and act
+            bool canWalk = state == GameState.Walking || state == GameState.Arriving || state == GameState.Leaving;
+            ui.Touch.Playing = canWalk;
+            ui.Touch.HoldingBook = held != null;
+            ui.SetTouchLayout(TouchInput.Active);
+
+            // keyboard and touch both work; on a touch-only device the keyboard can be missing
             var kb = Keyboard.current;
-            if (kb == null) return;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             // In a browser, Esc first releases the mouse lock, and the game may not see the key press.
@@ -257,7 +263,7 @@ namespace TechLib
             const bool escIsLockRelease = false;
 #endif
 
-            if (kb.escapeKey.wasPressedThisFrame && !(state == GameState.Paused && escIsLockRelease))
+            if (Pressed(kb, Key.Escape, TouchAction.Pause) && !(state == GameState.Paused && escIsLockRelease))
             {
                 switch (state)
                 {
@@ -278,16 +284,15 @@ namespace TechLib
                 }
             }
 
-            bool canAct = state == GameState.Walking || state == GameState.Arriving || state == GameState.Leaving;
-            if (!canAct)
+            if (!canWalk)
             {
                 ui.SetPrompt("");
                 return;
             }
 
-            if (kb.jKey.wasPressedThisFrame) { OpenJournal(); return; }
-            if (kb.rKey.wasPressedThisFrame && held != null) { OpenHeldBook(); return; }
-            if (kb.qKey.wasPressedThisFrame && held != null)
+            if (Pressed(kb, Key.J, TouchAction.Journal)) { OpenJournal(); return; }
+            if (Pressed(kb, Key.R, TouchAction.Read) && held != null) { OpenHeldBook(); return; }
+            if (Pressed(kb, Key.Q, TouchAction.PutBack) && held != null)
             {
                 AudioManager.Play(Sfx.Place, 0.6f);
                 ReturnHeld();
@@ -296,8 +301,19 @@ namespace TechLib
 
             Interactable target = Look();
             ui.SetPrompt(PromptFor(target));
-            if (kb.eKey.wasPressedThisFrame && target != null) Interact(target);
+            if (Pressed(kb, Key.E, TouchAction.Use) && target != null) Interact(target);
         }
+
+        /// <summary>True when the key was pressed this frame or the touch button was tapped.</summary>
+        static bool Pressed(Keyboard kb, Key key, TouchAction action)
+        {
+            bool keyPressed = kb != null && kb[key].wasPressedThisFrame;
+            bool touchPressed = TouchInput.Consume(action);   // always read, so a tap is used once
+            return keyPressed || touchPressed;
+        }
+
+        /// <summary>The name of the interact control in prompts: the E key, or the USE button on touch screens.</summary>
+        static string UseKey { get { return TouchInput.Active ? "USE:" : "[E]"; } }
 
         Interactable Look()
         {
@@ -317,16 +333,16 @@ namespace TechLib
             {
                 case InteractKind.Book:
                     var book = t.GetComponent<BookObject>();
-                    return book != null ? "<b>" + book.Topic.Title + "</b>\n<size=75%>[E] Pick up and read</size>" : "";
+                    return book != null ? "<b>" + book.Topic.Title + "</b>\n<size=75%>" + UseKey + " Pick up and read</size>" : "";
                 case InteractKind.Shelf:
                     return "<size=80%>" + t.category.Label() + " shelf - look at a book to pick it up</size>";
                 case InteractKind.Terminal:
-                    return "[E] Search the library catalog";
+                    return UseKey + " Search the library catalog";
                 case InteractKind.Shop:
-                    return "[E] Open the Library Shop  <size=75%>(" + Data.coins + " coins)</size>";
+                    return UseKey + " Open the Library Shop  <size=75%>(" + Data.coins + " coins)</size>";
                 default:
                     if (!CanServe) return "";
-                    return held != null ? "[E] Give \"" + held.Topic.Title + "\" to " + PatronName : "[E] Talk to " + PatronName;
+                    return held != null ? UseKey + " Give \"" + held.Topic.Title + "\" to " + PatronName : UseKey + " Talk to " + PatronName;
             }
         }
 
@@ -593,16 +609,23 @@ namespace TechLib
         {
             if (Data.tutorialDone || state == GameState.Paused) { ui.SetTutorial(null); return; }
             string text = null;
+            bool touch = TouchInput.Active;
             switch (state)
             {
                 case GameState.Arriving:
-                    text = "Welcome, librarian! A patron is walking to your desk.\n\nMove with WASD and look around with the mouse.";
+                    text = touch
+                        ? "Welcome, librarian! A patron is walking to your desk.\n\nMove with the stick on the left. Swipe on the right to look around."
+                        : "Welcome, librarian! A patron is walking to your desk.\n\nMove with WASD and look around with the mouse.";
                     break;
                 case GameState.Walking:
                     if (held == null)
-                        text = "1. Read the request at the top of the screen.\n\n2. Walk to the shelves and look at a book. Press E to pick it up and read it.\n\nNot sure where to look? Use the computer on your desk (E) to search.";
+                        text = touch
+                            ? "1. Read the request at the top of the screen.\n\n2. Walk to the shelves and look at a book. Tap USE to pick it up and read it.\n\nNot sure where to look? Look at the computer on your desk and tap USE to search."
+                            : "1. Read the request at the top of the screen.\n\n2. Walk to the shelves and look at a book. Press E to pick it up and read it.\n\nNot sure where to look? Use the computer on your desk (E) to search.";
                     else if (phase == Phase.Request)
-                        text = "3. Does the book match the request?\n\nPress R to read it again or Q to put it back.\n\n4. Walk to the desk and press E on the desk or patron to hand it over.";
+                        text = touch
+                            ? "3. Does the book match the request?\n\nTap READ to read it again or PUT BACK to return it.\n\n4. Walk to the desk, look at the patron and tap USE to hand it over."
+                            : "3. Does the book match the request?\n\nPress R to read it again or Q to put it back.\n\n4. Walk to the desk and press E on the desk or patron to hand it over.";
                     break;
                 case GameState.Reading:
                     text = "Read the book carefully. The patron will ask about it!";

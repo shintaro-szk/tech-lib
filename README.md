@@ -26,6 +26,7 @@
 * Use coins to buy library upgrades. Collect badges. Go up through 6 librarian ranks.
 * The game saves your progress. When you start again, the game continues from the last patron.
 * The 3D view has a pixel-art style. Use Settings to select Soft, Retro, or Off.
+* You can play with a keyboard and a mouse, or with a touch screen.
 
 ## Quick Start
 
@@ -53,6 +54,23 @@ The scenes are in `Assets/Scenes`. The game uses two scenes: `MainMenu` and `Lib
 | Esc | Pause the game, or close a pop-up |
 
 In a web browser, click the game to lock the mouse. Push Esc to unlock the mouse. The game then pauses.
+
+### Touch screens
+
+The game also works on phones, tablets, and touch screens. The touch controls show when you touch the screen.
+
+| Control | Action |
+|---|---|
+| Stick on the left side | Move. The stick shows where your thumb touches. |
+| Swipe on the right side | Look |
+| USE | Pick up a book. Talk to a patron. Give a book. Use the catalog. |
+| JUMP | Jump |
+| READ | Read the book that you hold |
+| PUT BACK | Put the book back |
+| JOURNAL | Open the journal |
+| PAUSE | Pause the game |
+
+Hold a phone sideways (landscape). In portrait, the game shows a message to turn the device.
 
 ## Build
 
