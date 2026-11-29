@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1e1108">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>Tech Library</title>
   <style>
     :root {
@@ -13,8 +17,23 @@
       --text: #f6dfa8;         /* PixelArt.Cream */
       --muted: #c9a66a;        /* PixelArt.ParchmentDark */
     }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--page-bg); }
-    #unity-canvas { display: block; width: 100%; height: 100%; background: var(--page-bg); outline: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--page-bg);
+      /* touch screens: swipes control the game, so the page must not scroll, zoom or select text */
+      touch-action: none; overscroll-behavior: none;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #unity-canvas { display: block; width: 100%; height: 100%; background: var(--page-bg); outline: none; touch-action: none; }
+    #rotate {
+      display: none; position: fixed; inset: 0; z-index: 10;
+      align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+      background: var(--page-bg); color: var(--text); text-align: center;
+      font: 18px/1.4 Consolas, "Courier New", monospace; padding: 24px;
+    }
+    #rotate strong { color: var(--accent); font-size: 22px; letter-spacing: 2px; }
+    /* the game is wide: on a touch device held upright, ask the player to turn it */
+    @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
     #loading {
       position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
       width: min(420px, 80vw); padding: 20px 24px;
@@ -34,7 +53,11 @@
   <div id="loading" role="status" aria-live="polite">
     <h1>TECH LIBRARY</h1>
     <div id="bar"><div id="bar-fill"></div></div>
-    <div id="status">Opening the library... Use a keyboard and a mouse to play.</div>
+    <div id="status">Opening the library... Play with a keyboard and a mouse, or with a touch screen.</div>
+  </div>
+  <div id="rotate" role="alert">
+    <strong>TECH LIBRARY</strong>
+    <div>Turn your device sideways to play.</div>
   </div>
   <script>
     var canvas = document.querySelector("#unity-canvas");
@@ -43,9 +66,9 @@
     var status = document.querySelector("#status");
 
     var config = {
-      dataUrl: "Build/eceef260e9e6a92c6017eeda57114b8a.data.br",
-      frameworkUrl: "Build/dd537b3bf3ebbbc525fdee927df596bc.framework.js.br",
-      codeUrl: "Build/0fe7b1a4190152d3edb11e733cb35553.wasm.br",
+      dataUrl: "Build/4834a437e4e35e2f669af8d855922443.data.br",
+      frameworkUrl: "Build/82774e4d9bd919261208027dd62a158e.framework.js.br",
+      codeUrl: "Build/94a74ad08b8c2282b3f18010a67fe669.wasm.br",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "DefaultCompany",
       productName: "Tech Library",
@@ -53,7 +76,7 @@
     };
 
     var script = document.createElement("script");
-    script.src = "Build/10a79d6e9513903f6232a73f3af0ced5.loader.js";
+    script.src = "Build/7a917a54113b98f32cea1e6c72405e17.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = Math.round(progress * 100) + "%";
