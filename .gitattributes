@@ -1,0 +1,29 @@
+# Normalize line endings for text files.
+* text=auto
+
+# Unity text assets (YAML). Use LF in the repository.
+*.unity    text eol=lf
+*.prefab   text eol=lf
+*.asset    text eol=lf
+*.meta     text eol=lf
+*.mat      text eol=lf
+*.anim     text eol=lf
+*.controller text eol=lf
+*.cs       text diff=csharp
+
+# Binary files. Git must not change them.
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ttf    binary
+*.otf    binary
+*.wav    binary
+*.mp3    binary
+*.ogg    binary
+*.fbx    binary
+*.wasm   binary
+*.data   binary
+*.br     binary
+*.gz     binary
+*.unityweb binary
