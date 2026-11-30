@@ -404,7 +404,14 @@ namespace TechLib
 
         void Update()
         {
-            transform.localScale = Vector3.Lerp(transform.localScale, target, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime));
+            // at rest: do not touch the transform, so the canvas does not rebuild each frame
+            Vector3 scale = transform.localScale;
+            if ((scale - target).sqrMagnitude < 0.000001f)
+            {
+                if (scale != target) transform.localScale = target;
+                return;
+            }
+            transform.localScale = Vector3.Lerp(scale, target, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime));
         }
     }
 
@@ -595,6 +602,12 @@ namespace TechLib
             return "Pixel style: " + (size == 3 ? "Retro" : size == 1 ? "Off" : "Soft");
         }
 
+        static string SensitivityLabel(float value)
+        {
+            float t = Mathf.InverseLerp(SaveSystem.MinSensitivity, SaveSystem.MaxSensitivity, value);
+            return "Look sensitivity: " + Mathf.RoundToInt(t * 100f) + "%";
+        }
+
         /// <param name="onReset">Called after the player confirms resetting progress.</param>
         public static void Open(ModalHost host, Action onBack, Action onReset)
         {
@@ -607,8 +620,12 @@ namespace TechLib
             UIKit.MakeSlider(panel, 0f, 1f, data.musicVolume, v => { data.musicVolume = v; SaveSystem.ApplySettings(); });
             UIKit.MakeText(panel, "Sound effects", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
             UIKit.MakeSlider(panel, 0f, 1f, data.sfxVolume, v => { data.sfxVolume = v; SaveSystem.ApplySettings(); });
-            UIKit.MakeText(panel, "Look sensitivity", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
-            UIKit.MakeSlider(panel, 0.05f, 0.4f, data.sensitivity, v => data.sensitivity = v);
+            var sensLabel = UIKit.MakeText(panel, SensitivityLabel(data.sensitivity), 28f, UIKit.TextColor, TextAlignmentOptions.Left);
+            UIKit.MakeSlider(panel, SaveSystem.MinSensitivity, SaveSystem.MaxSensitivity, data.sensitivity, v =>
+            {
+                data.sensitivity = v;
+                sensLabel.text = SensitivityLabel(v);
+            });
 
             UIKit.AddSpacer(panel, 4f);
             Button fs = null;
@@ -633,8 +650,8 @@ namespace TechLib
             Button px = null;
             px = UIKit.MakeButton(panel, PixelLabel(data.pixelSize), () =>
             {
-                // cycle Soft (2) -> Retro (3) -> Off (1) -> Soft
-                data.pixelSize = data.pixelSize == 2 ? 3 : data.pixelSize == 3 ? 1 : 2;
+                // cycle Off (1) -> Soft (2) -> Retro (3) -> Off
+                data.pixelSize = data.pixelSize == 1 ? 2 : data.pixelSize == 2 ? 3 : 1;
                 UIKit.SetLabel(px, PixelLabel(data.pixelSize));
                 SaveSystem.Save();
             }, 60f, 28f);

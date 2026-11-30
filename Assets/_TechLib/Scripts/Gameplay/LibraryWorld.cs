@@ -154,6 +154,43 @@ namespace TechLib
             BuildDecor();
             BuildLights();
             BuildPostProcessing();
+            BatchStaticMeshes();
+        }
+
+        /// <summary>
+        /// Merges the meshes that never move into static batches, so the room draws with far fewer draw calls.
+        /// Books, flames, clock hands and text change at runtime, so they stay separate.
+        /// Upgrades are built later (ApplyUpgrades) and are not part of the batches.
+        /// </summary>
+        void BatchStaticMeshes()
+        {
+            var moving = new HashSet<Transform>();
+            foreach (var book in root.GetComponentsInChildren<BookObject>(true)) moving.Add(book.transform);
+            foreach (var clock in root.GetComponentsInChildren<WallClock>(true))
+            {
+                if (clock.hourHand != null) moving.Add(clock.hourHand);
+                if (clock.minuteHand != null) moving.Add(clock.minuteHand);
+            }
+            foreach (var flicker in root.GetComponentsInChildren<FireFlicker>(true))
+                if (flicker.flames != null)
+                    foreach (var flame in flicker.flames)
+                        if (flame != null) moving.Add(flame);
+
+            var statics = new List<GameObject>();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null || mf.GetComponent<TMP_Text>() != null) continue;
+                if (mf.GetComponent<MeshRenderer>() == null || IsUnder(mf.transform, moving)) continue;
+                statics.Add(mf.gameObject);
+            }
+            if (statics.Count > 0) StaticBatchingUtility.Combine(statics.ToArray(), root.gameObject);
+        }
+
+        static bool IsUnder(Transform t, HashSet<Transform> set)
+        {
+            for (var p = t; p != null; p = p.parent)
+                if (set.Contains(p)) return true;
+            return false;
         }
 
         void BuildRoom()
@@ -626,10 +663,10 @@ namespace TechLib
 
                 var l = new GameObject("Candle Light").AddComponent<Light>();
                 l.type = LightType.Point;
-                l.range = 8f;
+                l.range = 6f;    // smaller range: fewer lights reach each object
                 l.intensity = 4f;
                 l.color = new Color(1f, 0.72f, 0.42f);
-                l.shadows = i == 0 ? LightShadows.Soft : LightShadows.None;
+                l.shadows = LightShadows.None;   // a point-light shadow draws the room 6 more times each frame
                 l.transform.SetParent(ch, false);
                 l.transform.localPosition = new Vector3(0f, -0.1f, 0f);
                 flicker.fireLight = l;
@@ -656,6 +693,10 @@ namespace TechLib
             bloom.intensity.Override(0.75f);
             bloom.scatter.Override(0.65f);
             bloom.tint.Override(new Color(1f, 0.82f, 0.55f));
+            // cheaper glow: start from a smaller image (a quarter on phones and tablets)
+            bloom.highQualityFiltering.Override(false);
+            bool touch = TouchInput.Active || Application.isMobilePlatform;
+            bloom.downscale.Override(touch ? BloomDownscaleMode.Quarter : BloomDownscaleMode.Half);
 
             var tone = profile.Add<Tonemapping>();
             tone.mode.Override(TonemappingMode.ACES);
