@@ -84,7 +84,20 @@
       companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
       productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
       productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // limit the canvas to 2 real pixels per CSS pixel: a 3x phone screen or a 150 % desktop scale
+      // otherwise makes the game draw many more pixels than the eye can see
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     };
+
+    // In fullscreen, ask the browser to send Esc to the game (Keyboard Lock API, Chrome and Edge).
+    // Then one Esc press pauses the game and the page stays fullscreen. Holding Esc still leaves fullscreen.
+    // Other browsers leave fullscreen on Esc; the game goes back to fullscreen on the next click.
+    document.addEventListener("fullscreenchange", function () {
+      var kb = navigator.keyboard;
+      if (!kb || !kb.lock) return;
+      if (document.fullscreenElement) kb.lock(["Escape"]).catch(function () {});
+      else kb.unlock();
+    });
 
     var script = document.createElement("script");
     script.src = "Build/{{{ LOADER_FILENAME }}}";

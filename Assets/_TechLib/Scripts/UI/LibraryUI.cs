@@ -20,7 +20,55 @@ namespace TechLib
         Image crosshair;
         Coroutine toastRoutine;
         TextMeshProUGUI helpLine;
+        GameObject pauseButton;
         bool touchLayout;
+
+        /// <summary>The keyboard-and-mouse PAUSE button shows only while the player walks, and not in touch mode.</summary>
+        public void SetPauseButtonVisible(bool playing)
+        {
+            bool show = playing && !touchLayout;
+            if (pauseButton.activeSelf != show) pauseButton.SetActive(show);
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // Assets/_TechLib/Plugins/WebGL/TechLibBrowser.jslib
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void TechLib_InitFreeClicks();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern int TechLib_TakeFreeClick();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern float TechLib_FreeClickX();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern float TechLib_FreeClickY();
+
+        void Start() { TechLib_InitFreeClicks(); }
+#endif
+
+        /// <summary>
+        /// A click on the screen while the pointer is free (not locked to the game), in screen pixels.
+        /// During play the game asks for a mouse lock. Then the UI reads every click at the screen centre,
+        /// and a browser does not report where its free pointer clicks, so the PAUSE button tests clicks itself.
+        /// </summary>
+        static bool TakeFreeClick(out Vector2 position)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            position = Vector2.zero;
+            if (TechLib_TakeFreeClick() == 0) return false;
+            position = new Vector2(TechLib_FreeClickX() * Screen.width, (1f - TechLib_FreeClickY()) * Screen.height);
+            return true;
+#else
+            position = Vector2.zero;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse == null || !mouse.leftButton.wasPressedThisFrame || Cursor.lockState == CursorLockMode.Locked) return false;
+            position = mouse.position.ReadValue();
+            return true;
+#endif
+        }
+
+        void Update()
+        {
+            Vector2 click;
+            if (!TakeFreeClick(out click)) return;
+            if (pauseButton == null || !pauseButton.activeInHierarchy) return;
+            if (RectTransformUtility.RectangleContainsScreenPoint((RectTransform)pauseButton.transform, click, null))
+                TouchInput.Press(TouchAction.Pause);
+        }
 
         /// <summary>On-screen controls for touch screens.</summary>
         public TouchControls Touch { get; private set; }
@@ -98,7 +146,7 @@ namespace TechLib
             holdingText.rectTransform.anchoredPosition = new Vector2(30f, 20f);
             holdingText.rectTransform.sizeDelta = new Vector2(0f, 80f);
 
-            var help = helpLine = UIKit.MakeText(hud.transform, "WASD move | Space jump | E interact | R read | Q put back | J journal | Esc pause", 24f, UIKit.MutedColor, TextAlignmentOptions.Right);
+            var help = helpLine = UIKit.MakeText(hud.transform, "WASD move | Space jump | E interact | R read | Q put back | J journal | Esc or PAUSE pause", 24f, UIKit.MutedColor, TextAlignmentOptions.Right);
             help.rectTransform.anchorMin = new Vector2(0.45f, 0f);
             help.rectTransform.anchorMax = new Vector2(1f, 0f);
             help.rectTransform.pivot = new Vector2(1f, 0f);
@@ -119,6 +167,15 @@ namespace TechLib
             toastPanel.SetActive(false);
 
             BuildScoreHud();
+
+            // PAUSE button for keyboard and mouse: same place as the touch PAUSE button (top right, under the score panel).
+            // It sends the same action as the touch button, so LibraryGame handles it like Esc.
+            var pause = UIKit.MakeButton(hud.transform, "PAUSE  <size=70%>Esc</size>", () => TouchInput.Press(TouchAction.Pause), 64f, 26f);
+            var prt = (RectTransform)pause.transform;
+            prt.anchorMin = prt.anchorMax = new Vector2(1f, 1f);
+            prt.anchoredPosition = new Vector2(-114f, -292f);
+            prt.sizeDelta = new Vector2(180f, 64f);
+            pauseButton = pause.gameObject;
 
             Touch = gameObject.AddComponent<TouchControls>();
             Touch.Build();

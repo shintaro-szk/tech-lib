@@ -25,6 +25,10 @@ namespace TechLib
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            // the desktop app: one frame per screen refresh, so the graphics card does not run at 100 % all the time
+            QualitySettings.vSyncCount = 1;
+#endif
             SaveSystem.ApplySettings();
             var unused = AudioManager.Instance; // starts the music
 
@@ -46,6 +50,8 @@ namespace TechLib
         {
             var holder = UIKit.MakeRect(parent, "Art Holder");
             UIKit.Stretch(holder);
+            // own canvas: the slowly moving art then does not make the whole menu rebuild each frame
+            holder.gameObject.AddComponent<Canvas>();
             holder.gameObject.AddComponent<RectMask2D>();
             var img = UIKit.MakePanel(holder, resource, fallback);
             var sprite = Resources.Load<Sprite>("Art/" + resource);
@@ -106,18 +112,19 @@ namespace TechLib
 
             // buttons (decorated like the reference sheet: book stack, lantern, ivy)
             var col = UIKit.MakeRect(canvas.transform, "Buttons");
-            col.anchorMin = col.anchorMax = new Vector2(0.5f, 0.34f);
-            col.sizeDelta = new Vector2(600f, 330f);
+            col.anchorMin = col.anchorMax = new Vector2(0.5f, 0.355f);
+            col.sizeDelta = new Vector2(600f, 340f);   // four 76 px buttons: fits between the title and the status line on a phone too
             var vlg = col.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 20f;
+            vlg.spacing = 12f;
             vlg.childControlWidth = vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
             var d = SaveSystem.Data;
-            UIKit.MakeButton(col, "START", OnStart, 96f, 44f, true);
-            UIKit.MakeButton(col, "SETTINGS", OnSettings, 96f, 44f, true);
-            UIKit.MakeButton(col, "ABOUT", OnAbout, 96f, 44f, true);
+            UIKit.MakeButton(col, "START", OnStart, 76f, 38f, true);
+            UIKit.MakeButton(col, "SETTINGS", OnSettings, 76f, 38f, true);
+            UIKit.MakeButton(col, "ABOUT", OnAbout, 76f, 38f, true);
+            UIKit.MakeButton(col, "LEAVE", OnLeave, 76f, 38f, true);
 
             string status = d.hasProgress
                 ? Ranks.For(d.totalScore).Title + "   |   " + d.totalScore.ToString("N0") + " points   |   " + d.coins + " coins   |   Topics learned " + d.learnedIds.Count + " / " + TopicDatabase.All.Count + "   |   Start continues where you left off"
@@ -143,6 +150,7 @@ namespace TechLib
         {
             if (loading) return;
             loading = true;
+            SaveSystem.EnterFullscreenIfWanted();   // a browser allows fullscreen only from a click like this one
             // The loading screen runs on its own persistent object, then the Library resumes
             // exactly where the player left off.
             LoadingScreen.Show(LibrarySceneName);
@@ -165,6 +173,23 @@ namespace TechLib
             UIKit.MakeButton(p, "OK", modal.Close);
         }
 
+        void OnLeave()
+        {
+            SaveSystem.Save();
+#if UNITY_EDITOR
+            Debug.Log("TechLib: LEAVE closes the game in a build.");
+#elif UNITY_WEBGL
+            // a web page cannot close its own browser tab
+            Screen.fullScreen = false;
+            var p = modal.Open("Thanks for playing!", 760f, 400f);
+            var body = UIKit.MakeText(p, "Your progress is saved. You can close this tab now.", 30f, UIKit.TextColor);
+            body.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            UIKit.MakeButton(p, "Back", modal.Close);
+#else
+            Application.Quit();
+#endif
+        }
+
         void OnAbout()
         {
             var p = modal.Open("About", 1080f, 860f);
@@ -176,7 +201,7 @@ namespace TechLib
                 "Browse the shelves, read the right book, hand it over, answer the patron's question and read the short explanation that follows.\n\n" +
                 "Earn points and coins for every patron: bonuses for the right book and answer on the first try, for speed and for perfect streaks. Mistakes never cost points. " +
                 "Spend coins on library upgrades, collect badges and climb the ranks from Intern to IT Sage.\n\n" +
-                "<b>Controls:</b> WASD move | Mouse look | Space jump | E pick up / interact | R read | Q put back | J journal | Esc pause\n" +
+                "<b>Controls:</b> WASD move | Mouse look | Space jump | E pick up / interact | R read | Q put back | J journal | Esc or PAUSE button pause\n" +
                 "<b>Touch:</b> left stick move | swipe right side to look | USE, JUMP, READ, PUT BACK, JOURNAL and PAUSE buttons\n\n" +
                 "<size=80%>Font: Pixelify Sans (SIL Open Font License).</size>",
                 26f, UIKit.InkColor, TextAlignmentOptions.TopLeft);

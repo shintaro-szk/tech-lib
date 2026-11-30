@@ -25,8 +25,21 @@
 * You get points and coins for each patron. Mistakes do not remove points.
 * Use coins to buy library upgrades. Collect badges. Go up through 6 librarian ranks.
 * The game saves your progress. When you start again, the game continues from the last patron.
-* The 3D view has a pixel-art style. Use Settings to select Soft, Retro, or Off.
+* The 3D view can have a pixel-art style. Use Settings to select Off, Soft, or Retro.
 * You can play with a keyboard and a mouse, or with a touch screen.
+* The game sets its render size to the screen and to the speed of the device, so it runs smoothly on large screens and on phones.
+
+## Settings
+
+The default settings are:
+
+| Setting | Default |
+|---|---|
+| Fullscreen | On |
+| Pixel style | Off |
+| Look sensitivity | 20% |
+
+The defaults also apply one time to saves from an earlier version. After that, the game keeps your changes.
 
 ## Quick Start
 
@@ -52,8 +65,17 @@ The scenes are in `Assets/Scenes`. The game uses two scenes: `MainMenu` and `Lib
 | Q | Put the book back |
 | J | Open the journal |
 | Esc | Pause the game, or close a pop-up |
+| PAUSE button (top right) | Pause the game. Click it when the mouse pointer shows. |
+
+To close the game, select **LEAVE** on the start screen. In a web browser, a page cannot close its tab. The game leaves fullscreen and tells you to close the tab.
 
 In a web browser, click the game to lock the mouse. Push Esc to unlock the mouse. The game then pauses.
+
+When Fullscreen is On, Esc does not stop fullscreen:
+
+* Windows app: Esc only pauses the game.
+* Chrome and Edge: one push of Esc pauses the game, and the page stays fullscreen. To leave fullscreen, hold Esc for 2 seconds, or set Fullscreen to Off.
+* Firefox and Safari: the browser always leaves fullscreen when you push Esc. The game goes back to fullscreen when you click Resume or START.
 
 ### Touch screens
 
@@ -87,9 +109,10 @@ Git does not track the `Builds/` folder.
 
 1. Make sure that Unity has the module **Web Build Support**.
 2. Select **File > Build Profiles**.
-3. Select **Web**, then select **Switch Platform**.
+3. Select **Web**, then select **Switch Platform**. Wait until the switch is complete.
 4. Select **Build**. Select the folder `webgl` in the repository root.
 5. Keep the file `webgl/vercel.json`. Vercel needs it to send the compressed files correctly.
+6. Test the build before you push it. If the room shows no walls or furniture (only text), build again without a platform switch. The first build after a switch from Windows can have incorrect shaders.
 
 The web build is static files: HTML, JavaScript, WebAssembly, and data files. It does not need a server or .NET.
 

@@ -51,13 +51,20 @@ namespace TechLib
         public float volume = 0.8f;       // master
         public float musicVolume = 0.5f;
         public float sfxVolume = 0.8f;
-        public float sensitivity = 0.15f;
+        public float sensitivity = SaveSystem.DefaultSensitivity;
         public bool fullscreen = true;
-        public int pixelSize = 2;          // screen pixels per rendered pixel: 1 off, 2 soft, 3 retro
+        public int pixelSize = 1;          // screen pixels per rendered pixel: 1 off, 2 soft, 3 retro
+        public int settingsVersion = SaveSystem.SettingsVersion;   // old saves read 0 and get the new defaults once
     }
 
     public static class SaveSystem
     {
+        /// <summary>Look sensitivity slider range. The default is 20 % of the slider.</summary>
+        public const float MinSensitivity = 0.05f, MaxSensitivity = 0.4f;
+        public const float DefaultSensitivity = MinSensitivity + 0.2f * (MaxSensitivity - MinSensitivity);   // 0.12
+        /// <summary>Increase this to give every save a new set of default settings once.</summary>
+        public const int SettingsVersion = 1;
+
         static SaveData data;
         static string FilePath { get { return Path.Combine(Application.persistentDataPath, "techlib_save.json"); } }
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -102,9 +109,12 @@ namespace TechLib
             {
                 string raw = ReadRaw();
                 if (!string.IsNullOrEmpty(raw))
-                    data = JsonUtility.FromJson<SaveData>(raw) ?? new SaveData();
-                else if (Application.isMobilePlatform)
-                    data.pixelSize = 3;   // first start on a phone or tablet: the Retro style is cheaper to render
+                {
+                    // a field that is missing in the file keeps the value from the constructor;
+                    // settingsVersion must read 0 for an old save, so clear it before reading
+                    data = new SaveData { settingsVersion = 0 };
+                    JsonUtility.FromJsonOverwrite(raw, data);
+                }
             }
             catch (Exception e)
             {
@@ -116,7 +126,17 @@ namespace TechLib
             if (data.unlockedBadges == null) data.unlockedBadges = new List<string>();
             if (data.summaryLines == null) data.summaryLines = new List<string>();
             if (data.activeTheme == null) data.activeTheme = "";
-            if (data.pixelSize < 1 || data.pixelSize > 3) data.pixelSize = 2;
+            if (data.pixelSize < 1 || data.pixelSize > 3) data.pixelSize = 1;
+            if (data.settingsVersion < SettingsVersion)
+            {
+                // one time for each save: the new default settings
+                data.fullscreen = true;
+                data.pixelSize = 1;
+                data.sensitivity = DefaultSensitivity;
+                data.settingsVersion = SettingsVersion;
+                Save();
+            }
+            data.sensitivity = Mathf.Clamp(data.sensitivity, MinSensitivity, MaxSensitivity);
         }
 
         public static void Save()
@@ -136,7 +156,8 @@ namespace TechLib
                 sfxVolume = old.sfxVolume,
                 sensitivity = old.sensitivity,
                 fullscreen = old.fullscreen,
-                pixelSize = old.pixelSize
+                pixelSize = old.pixelSize,
+                settingsVersion = old.settingsVersion
             };
             Save();
         }
@@ -154,6 +175,18 @@ namespace TechLib
             Screen.fullScreenMode = Data.fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
 #endif
             if (SettingsChanged != null) SettingsChanged();
+        }
+
+        /// <summary>
+        /// Goes back to fullscreen when the setting is On but the screen is not fullscreen
+        /// (for example after the browser left fullscreen). Call it from a click or a key press:
+        /// a browser allows fullscreen only then.
+        /// </summary>
+        public static void EnterFullscreenIfWanted()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (Data.fullscreen && !Screen.fullScreen) Screen.fullScreen = true;
+#endif
         }
     }
 }

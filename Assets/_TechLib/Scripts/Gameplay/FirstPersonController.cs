@@ -20,7 +20,7 @@ namespace TechLib
         const float CoyoteTime = 0.12f;   // can still jump just after walking off an edge
         const float JumpBuffer = 0.15f;   // a press just before landing still jumps
         const float StickToGround = -2f;
-        const float TouchLookFactor = 0.8f;   // a full-height swipe turns about 130 degrees at the default sensitivity
+        const float TouchLookFactor = 1.0f;   // a full-height swipe turns about 130 degrees at the default sensitivity (20 %)
 
         CharacterController cc;
         float pitch;

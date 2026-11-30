@@ -240,6 +240,7 @@ namespace TechLib
             ui.Touch.Playing = canWalk;
             ui.Touch.HoldingBook = held != null;
             ui.SetTouchLayout(TouchInput.Active);
+            ui.SetPauseButtonVisible(canWalk);
 
             // keyboard and touch both work; on a touch-only device the keyboard can be missing
             var kb = Keyboard.current;
@@ -300,7 +301,7 @@ namespace TechLib
             }
 
             Interactable target = Look();
-            ui.SetPrompt(PromptFor(target));
+            ui.SetPrompt(CachedPrompt(target));
             if (Pressed(kb, Key.E, TouchAction.Use) && target != null) Interact(target);
         }
 
@@ -325,6 +326,29 @@ namespace TechLib
         }
 
         bool CanServe { get { return patronAtDesk && phase == Phase.Request && state == GameState.Walking; } }
+
+        // the prompt text is built again only when something in it changes (no new strings each frame)
+        Interactable promptTarget;
+        BookObject promptHeld;
+        bool promptTouch, promptCanServe, promptValid;
+        int promptCoins;
+        string promptText = "";
+
+        string CachedPrompt(Interactable t)
+        {
+            bool touch = TouchInput.Active;
+            bool canServe = CanServe;
+            if (promptValid && t == promptTarget && held == promptHeld && touch == promptTouch && canServe == promptCanServe && Data.coins == promptCoins)
+                return promptText;
+            promptTarget = t;
+            promptHeld = held;
+            promptTouch = touch;
+            promptCanServe = canServe;
+            promptCoins = Data.coins;
+            promptValid = true;
+            promptText = PromptFor(t);
+            return promptText;
+        }
 
         string PromptFor(Interactable t)
         {
@@ -671,6 +695,7 @@ namespace TechLib
 
         void Resume()
         {
+            SaveSystem.EnterFullscreenIfWanted();   // the browser left fullscreen (Firefox, Safari): go back on this click
             ui.CloseModal();
             Time.timeScale = 1f;
             state = stateBeforePause;
