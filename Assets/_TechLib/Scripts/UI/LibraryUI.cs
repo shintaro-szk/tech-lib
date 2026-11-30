@@ -159,10 +159,10 @@ namespace TechLib
             tb.rectTransform.sizeDelta = new Vector2(1300f, 110f);
             var bookIcon = UIKit.MakeIcon(tb.transform, PixelArt.OpenBook, 5f);
             bookIcon.rectTransform.anchorMin = bookIcon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-            bookIcon.rectTransform.anchoredPosition = new Vector2(70f, 0f);
+            bookIcon.rectTransform.anchoredPosition = new Vector2(78f, 0f);
             toastText = UIKit.MakeText(tb.transform, "", 30f, UIKit.TextColor);
             UIKit.Stretch(toastText.rectTransform, 18f);
-            toastText.margin = new Vector4(110f, 0f, 30f, 0f);
+            toastText.margin = new Vector4(130f, 0f, 30f, 0f);
             toastPanel = tb.gameObject;
             toastPanel.SetActive(false);
 

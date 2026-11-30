@@ -370,8 +370,12 @@ namespace TechLib
             // desk lamp
             lampBase = Prim(PrimitiveType.Cylinder, "Lamp Base", deskRoot, new Vector3(0.75f, 1.06f, 0.25f), new Vector3(0.16f, 0.01f, 0.16f), MakeMat(new Color(0.12f, 0.3f, 0.2f))).GetComponent<Renderer>();
             Prim(PrimitiveType.Cylinder, "Lamp Pole", deskRoot, new Vector3(0.75f, 1.25f, 0.25f), new Vector3(0.02f, 0.2f, 0.02f), MakeMat(new Color(0.8f, 0.68f, 0.3f)));
-            var shade = Prim(PrimitiveType.Sphere, "Lamp Shade", deskRoot, new Vector3(0.75f, 1.46f, 0.18f), new Vector3(0.22f, 0.1f, 0.22f), MakeEmissive(new Color(1f, 0.85f, 0.5f), 1.3f));
-            lampShade = shade.GetComponent<Renderer>();
+            // fabric lampshade (cone-like: a wide lower ring and a narrower top) over a glowing bulb
+            var shade = Prim(PrimitiveType.Cylinder, "Lamp Shade", deskRoot, new Vector3(0.75f, 1.47f, 0.2f), new Vector3(0.24f, 0.06f, 0.24f), MakeMat(PixelArt.Hex("e7d3a6")));
+            Prim(PrimitiveType.Cylinder, "Lamp Shade Top", deskRoot, new Vector3(0.75f, 1.54f, 0.2f), new Vector3(0.17f, 0.03f, 0.17f), MakeMat(PixelArt.Hex("d9c08a")));
+            Prim(PrimitiveType.Cylinder, "Lamp Shade Rim", deskRoot, new Vector3(0.75f, 1.41f, 0.2f), new Vector3(0.25f, 0.008f, 0.25f), MakeMat(PixelArt.WoodDark));
+            var bulb = Prim(PrimitiveType.Sphere, "Lamp Bulb", deskRoot, new Vector3(0.75f, 1.4f, 0.2f), Vector3.one * 0.07f, MakeEmissive(new Color(1f, 0.85f, 0.5f), 2.2f));
+            lampShade = bulb.GetComponent<Renderer>();   // the glowing part (the Golden Lamp upgrade changes its glow)
             var lamp = new GameObject("Desk Lamp Light").AddComponent<Light>();
             deskLamp = lamp;
             lamp.type = LightType.Point;
@@ -702,14 +706,14 @@ namespace TechLib
             tone.mode.Override(TonemappingMode.ACES);
 
             var wb = profile.Add<WhiteBalance>();
-            wb.temperature.Override(22f);
+            wb.temperature.Override(12f);   // warm, but books, faces and clothes keep their own colours
             wb.tint.Override(4f);
 
             var color = profile.Add<ColorAdjustments>();
             color.postExposure.Override(0.35f);
             color.contrast.Override(14f);
-            color.saturation.Override(-4f);
-            color.colorFilter.Override(new Color(1f, 0.92f, 0.78f));
+            color.saturation.Override(0f);
+            color.colorFilter.Override(new Color(1f, 0.95f, 0.86f));
 
             var smh = profile.Add<ShadowsMidtonesHighlights>();
             smh.shadows.Override(new Vector4(1f, 0.85f, 0.7f, 0.05f));

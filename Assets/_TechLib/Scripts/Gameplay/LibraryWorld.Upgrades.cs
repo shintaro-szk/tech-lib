@@ -76,7 +76,7 @@ namespace TechLib
                 var m = lampShade.material;
                 Color glow = golden ? new Color(1f, 0.78f, 0.35f) : new Color(1f, 0.85f, 0.5f);
                 m.color = glow;
-                m.SetColor("_EmissionColor", glow * (golden ? 2.2f : 1.3f));
+                m.SetColor("_EmissionColor", glow * (golden ? 3f : 2.2f));
             }
             if (deskLamp != null)
             {

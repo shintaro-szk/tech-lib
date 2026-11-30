@@ -595,14 +595,18 @@ namespace TechLib
             {
                 return Icon("openbook", new[]
                 {
-                    ".kkkk..kkkk.",
-                    "kppppkkppppk",
-                    "kpkkpkkpkkpk",
-                    "kppppkkppppk",
-                    "kpkkpkkpkkpk",
-                    "kppppkkppppk",
-                    "krrrrkkrrrrk",
-                    ".kkkkkkkkkk.",
+                    "..kkkk....kkkk..",
+                    ".kwwwwkkkkwwwwk.",
+                    "kwwwwwwkkwwwwwwk",
+                    "kwbbbbwkkwbbbbwk",
+                    "kwwwwwwkkwwwwwwk",
+                    "kwbbbwwkkwbbbbwk",
+                    "kwwwwwwkkwwwwwwk",
+                    "kwbbbbwkkwbbbwwk",
+                    "kwwwwwwkkwwwwwwk",
+                    "krrrrrrkkrrrrrrk",
+                    ".kRRRRRkkRRRRRk.",
+                    "..kkkkk..kkkkk..",
                 });
             }
         }

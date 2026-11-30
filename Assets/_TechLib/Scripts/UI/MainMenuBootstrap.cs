@@ -85,7 +85,7 @@ namespace TechLib
             var sign = UIKit.MakeWood(canvas.transform, "Title Sign");
             UIKit.Skin(sign, PixelArt.WoodFrame(0), 6f);
             sign.rectTransform.anchorMin = sign.rectTransform.anchorMax = new Vector2(0.5f, 0.76f);
-            sign.rectTransform.sizeDelta = new Vector2(1180f, 280f);
+            sign.rectTransform.sizeDelta = new Vector2(1240f, 280f);
             var title = UIKit.MakeText(sign.transform, "TECH LIBRARY", 128f, UIKit.AccentColor);
             title.fontStyle = FontStyles.Bold;
             title.textWrappingMode = TextWrappingModes.NoWrap;
@@ -94,14 +94,14 @@ namespace TechLib
             title.fontSizeMax = 128f;
             title.rectTransform.anchorMin = new Vector2(0f, 0f);
             title.rectTransform.anchorMax = new Vector2(1f, 1f);
-            title.rectTransform.offsetMin = new Vector2(150f, 26f);
-            title.rectTransform.offsetMax = new Vector2(-150f, -26f);
+            title.rectTransform.offsetMin = new Vector2(225f, 26f);   // clear of the book and lantern icons
+            title.rectTransform.offsetMax = new Vector2(-225f, -26f);
             var books = UIKit.MakeIcon(sign.transform, PixelArt.Books, 10f);
             books.rectTransform.anchorMin = books.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-            books.rectTransform.anchoredPosition = new Vector2(110f, 6f);
+            books.rectTransform.anchoredPosition = new Vector2(115f, 6f);
             var lantern = UIKit.MakeIcon(sign.transform, PixelArt.Lantern, 10f);
             lantern.rectTransform.anchorMin = lantern.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-            lantern.rectTransform.anchoredPosition = new Vector2(-100f, 6f);
+            lantern.rectTransform.anchoredPosition = new Vector2(-110f, 6f);
             var ivy = UIKit.MakeIcon(sign.transform, PixelArt.Ivy, 10f);
             ivy.rectTransform.anchorMin = ivy.rectTransform.anchorMax = new Vector2(0f, 1f);
             ivy.rectTransform.anchoredPosition = new Vector2(70f, -20f);
