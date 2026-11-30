@@ -29,6 +29,19 @@
 * You can play with a keyboard and a mouse, or with a touch screen.
 * The game sets its render size to the screen and to the speed of the device, so it runs smoothly on large screens and on phones.
 
+## Patrons
+
+The library has 14 regular patrons. Each patron always has the same name, role, look, and way of talking. Each patron has a pixel-art face that blinks.
+
+| Role | Patrons |
+|---|---|
+| Student | Shintaro (BSIT 2nd year), Sean (SHS, ICT strand), Mae (BSCS freshman), Trixy (SHS, ICT strand), Jhamille (BSIT 4th year, capstone) |
+| Teacher | Ma'am Grace (IT instructor), Sir Vincent (programming professor) |
+| IT professional | Paul (network engineer), Stephanie (software developer), Nicolai (system administrator) |
+| Curious visitor | Anne (office worker), Marco (small business owner), Lola Cora (retired teacher), Kenji (gamer and streamer) |
+
+Students come more often at the start. Teachers and IT professionals come more often later, and they ask the more difficult follow-up questions. The same patron does not come two times in a row. The cast is in `Assets/_TechLib/Scripts/Data/PatronCast.cs`.
+
 ## Settings
 
 The default settings are:

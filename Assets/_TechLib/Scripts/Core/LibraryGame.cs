@@ -39,9 +39,9 @@ namespace TechLib
         SaveData Data { get { return SaveSystem.Data; } }
         PatronProfile Profile { get { return PatronProfiles.All[Mathf.Clamp(Data.profileIndex, 0, PatronProfiles.All.Length - 1)]; } }
         // Look, gender and name all come from the same seed, so they stay together after save/resume.
-        int PatronSeed { get { return topicIndex * 31 + Data.cycle * 7 + 1; } }
-        bool PatronIsGirl { get { return PatronNames.IsGirl(PatronSeed); } }
-        string PatronName { get { return PatronNames.For(PatronIsGirl, topicIndex * 7 + Data.cycle * 3); } }
+        /// <summary>The cast member for this visit: the role comes from the save, the person steps with each patron.</summary>
+        PatronCharacter Character { get { return PatronCast.For(Mathf.Clamp(Data.profileIndex, 0, PatronProfiles.All.Length - 1), topicIndex, Data.cycle); } }
+        string PatronName { get { return Character.Name; } }
 
         // ---------- setup ----------
 
@@ -149,7 +149,7 @@ namespace TechLib
         void SpawnPatron()
         {
             if (patron != null) Destroy(patron.gameObject);
-            patron = PatronNPC.Create(world.root, Profile, PatronName, PatronIsGirl, new System.Random(PatronNames.Scramble(PatronSeed)));
+            patron = PatronNPC.Create(world.root, Character);
             patron.Teleport(world.doorSpot, Quaternion.Euler(0f, 180f, 0f));
         }
 
@@ -162,7 +162,8 @@ namespace TechLib
         string RequestLine()
         {
             var topic = Current;
-            string opener = Profile.Openers[(topicIndex + Data.cycle) % Profile.Openers.Length];
+            var openers = Character.Openers;
+            string opener = openers[(topicIndex + Data.cycle) % openers.Length];
             return opener + " " + topic.Requests[(topicIndex + Data.cycle) % topic.Requests.Length];
         }
 
@@ -179,13 +180,14 @@ namespace TechLib
                 score.BeginPatron();   // new patron: reset timer and mistakes
                 AudioManager.Play(Sfx.Chime, 0.7f);
                 patron.Teleport(world.doorSpot, Quaternion.Euler(0f, 180f, 0f));
-                patron.SetBubble("Hello!");
+                patron.SetBubble(Character.Greeting);
+                patron.Wave();
                 yield return patron.WalkTo(world.deskSpot, Quaternion.Euler(0f, 180f, 0f));
                 patronAtDesk = true;
             }
 
-            patron.SetBubble("Can you help me?");
-            ui.ShowRequest(PatronName + " (" + Profile.Label + ") asks:", RequestLine());
+            patron.SetBubble(Character.Ask);
+            ui.ShowRequest(PatronName + " (" + Character.Title + ") asks:", RequestLine());
             if (state == GameState.Arriving) state = GameState.Walking;
         }
 
@@ -200,7 +202,8 @@ namespace TechLib
             BookObject given;
             if (world.Books.TryGetValue(Current.Id, out given))
                 given.MoveTo(patron.HandSlot, Vector3.zero, Quaternion.identity, 0.35f);
-            patron.SetBubble("Thank you!");
+            patron.SetBubble(Character.Thanks);
+            patron.Hop();
             patronAtDesk = false;
             yield return new WaitForSeconds(0.6f);
             patron.SetBubble(null);
