@@ -66,17 +66,30 @@
     var status = document.querySelector("#status");
 
     var config = {
-      dataUrl: "Build/4834a437e4e35e2f669af8d855922443.data.br",
-      frameworkUrl: "Build/82774e4d9bd919261208027dd62a158e.framework.js.br",
-      codeUrl: "Build/94a74ad08b8c2282b3f18010a67fe669.wasm.br",
+      dataUrl: "Build/72a7af719349fc2e3fa55bea9b459032.data.br",
+      frameworkUrl: "Build/0389a40b6652de2d796991cc278df2a5.framework.js.br",
+      codeUrl: "Build/a4212b1c72222abb5c9db512fd3eb8a6.wasm.br",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "DefaultCompany",
       productName: "Tech Library",
       productVersion: "0.1.0",
+      // limit the canvas to 2 real pixels per CSS pixel: a 3x phone screen or a 150 % desktop scale
+      // otherwise makes the game draw many more pixels than the eye can see
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     };
 
+    // In fullscreen, ask the browser to send Esc to the game (Keyboard Lock API, Chrome and Edge).
+    // Then one Esc press pauses the game and the page stays fullscreen. Holding Esc still leaves fullscreen.
+    // Other browsers leave fullscreen on Esc; the game goes back to fullscreen on the next click.
+    document.addEventListener("fullscreenchange", function () {
+      var kb = navigator.keyboard;
+      if (!kb || !kb.lock) return;
+      if (document.fullscreenElement) kb.lock(["Escape"]).catch(function () {});
+      else kb.unlock();
+    });
+
     var script = document.createElement("script");
-    script.src = "Build/7a917a54113b98f32cea1e6c72405e17.loader.js";
+    script.src = "Build/0fd8ae36918d2e15dec9c302d2aab962.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = Math.round(progress * 100) + "%";
