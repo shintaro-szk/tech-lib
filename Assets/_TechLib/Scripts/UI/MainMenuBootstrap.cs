@@ -345,8 +345,13 @@ namespace TechLib
         {
             var p = modal.Open("About", 1080f, 860f);
             var page = UIKit.MakeParchment(p, "Page");
-            page.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-            var body = UIKit.MakeText(page.transform,
+            var pageLe = page.gameObject.AddComponent<LayoutElement>();
+            pageLe.flexibleHeight = 1f;
+            pageLe.minHeight = 200f;
+            // the text scrolls inside the page on a short screen, so it keeps its full size
+            var pageText = UIKit.MakeScrollArea(page.rectTransform, 0f);
+            UIKit.Stretch((RectTransform)pageText.parent.parent, 30f);
+            var body = UIKit.MakeText(pageText,
                 "<b>Tech Library</b> is a first-person educational simulation.\n\n" +
                 "You are the librarian of an IT library. Patrons walk up to your desk and ask about an IT topic. " +
                 "Browse the shelves, read the right book, hand it over, answer the patron's question and read the short explanation that follows.\n\n" +
@@ -356,8 +361,7 @@ namespace TechLib
                 "<b>Touch:</b> left stick move | swipe right side to look | USE, JUMP, READ, PUT BACK, JOURNAL and PAUSE buttons\n\n" +
                 "<b>Source code:</b> github.com/shintaro-szk/tech-lib (MIT License)\n" +
                 "<size=80%>Font: Pixelify Sans (SIL Open Font License).</size>",
-                26f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
-            UIKit.Stretch(body.rectTransform, 36f);
+                28f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
             UIKit.MakeButton(p, "View on GitHub", () => Browser.OpenLink(Browser.RepoUrl));
             UIKit.MakeButton(p, "Back", modal.Close);
         }

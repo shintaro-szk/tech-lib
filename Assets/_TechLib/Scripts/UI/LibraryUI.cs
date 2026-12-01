@@ -369,9 +369,13 @@ namespace TechLib
             var p = Modal.Open(topic.Title, 1100f, 740f);
             UIKit.MakeText(p, topic.Category.Label() + "  |  Level " + topic.Level, 26f, UIKit.MutedColor);
             var page = UIKit.MakeParchment(p, "Page");
-            page.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-            var body = UIKit.MakeText(page.transform, topic.BookText, 31f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
-            UIKit.Stretch(body.rectTransform, 40f);
+            var pageLe = page.gameObject.AddComponent<LayoutElement>();
+            pageLe.flexibleHeight = 1f;
+            pageLe.minHeight = 200f;
+            // a long book scrolls inside the page, so the text keeps its full size on a short screen
+            var pageText = UIKit.MakeScrollArea(page.rectTransform, 0f);
+            UIKit.Stretch((RectTransform)pageText.parent.parent, 30f);
+            var body = UIKit.MakeText(pageText, topic.BookText, 32f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
 
             var row = UIKit.MakeRow(p, 70f);
             if (onPrimary != null) UIKit.MakeButton(row, primaryLabel, onPrimary, 70f, 30f);
@@ -412,8 +416,8 @@ namespace TechLib
         {
             var p = Modal.Open(topic.Title, 1100f, 720f);
             UIKit.MakeText(p, "Did you know?", 30f, UIKit.MutedColor);
-            var body = UIKit.MakeText(p, topic.Explanation, 34f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
-            body.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            var bodyList = UIKit.MakeScrollArea(p, 0f);   // scrolls on a short screen, so the text keeps its full size
+            var body = UIKit.MakeText(bodyList, topic.Explanation, 34f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
             Typewriter.Play(body, 120f);
             UIKit.MakeText(p, "Added to your journal (J).", 24f, UIKit.AccentColor);
             UIKit.MakeButton(p, "Continue", onContinue, 70f, 32f);
@@ -450,40 +454,35 @@ namespace TechLib
         public void ShowCatalog(Func<string, List<TopicData>> search, Func<TopicData, string> location, Action onClose)
         {
             var p = Modal.Open("Library Catalog", 1100f, 820f);
-            UIKit.MakeText(p, "Type a keyword (for example: memory, web, password, loop).", 26f, UIKit.MutedColor);
-            var results = UIKit.MakeRect(p, "Results");
-            results.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-            var rl = results.gameObject.AddComponent<VerticalLayoutGroup>();
-            rl.spacing = 8f;
-            rl.childControlWidth = rl.childControlHeight = true;
-            rl.childForceExpandWidth = true;
-            rl.childForceExpandHeight = false;
+            UIKit.MakeText(p, "Type a keyword (for example: memory, web, password, loop).", 28f, UIKit.MutedColor);
+            // the results scroll on a short screen, so the text keeps its full size
+            var results = UIKit.MakeScrollArea(p, 8f);
+            var resultsBox = results.parent.parent;
 
             Action<string> refresh = query =>
             {
                 for (int i = results.childCount - 1; i >= 0; i--) Destroy(results.GetChild(i).gameObject);
                 if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2)
                 {
-                    UIKit.MakeText(results, "Results will appear here.", 26f, UIKit.MutedColor, TextAlignmentOptions.Left);
+                    UIKit.MakeText(results, "Results will appear here.", 28f, UIKit.MutedColor, TextAlignmentOptions.Left);
                     return;
                 }
                 var found = search(query);
                 if (found.Count == 0)
                 {
-                    UIKit.MakeText(results, "No books found. Try a different word.", 26f, UIKit.MutedColor, TextAlignmentOptions.Left);
+                    UIKit.MakeText(results, "No books found. Try a different word.", 28f, UIKit.MutedColor, TextAlignmentOptions.Left);
                     return;
                 }
                 for (int i = 0; i < found.Count && i < 7; i++)
                 {
-                    var t = UIKit.MakeText(results, "<b>" + found[i].Title + "</b>\n<size=80%><color=#f2b84b>" + location(found[i]) + "</color></size>", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
-                    t.gameObject.AddComponent<LayoutElement>().preferredHeight = 70f;
+                    UIKit.MakeText(results, "<b>" + found[i].Title + "</b>\n<size=80%><color=#f2b84b>" + location(found[i]) + "</color></size>", 30f, UIKit.TextColor, TextAlignmentOptions.Left);
                 }
             };
 
             var input = UIKit.MakeInputField(p, "Search topics...", v => refresh(v));
-            input.transform.SetSiblingIndex(results.GetSiblingIndex());   // hint, [input], results
+            input.transform.SetSiblingIndex(resultsBox.GetSiblingIndex());   // hint, [input], results
             refresh("");
-            UIKit.MakeButton(p, "Close", onClose, 60f, 28f);
+            UIKit.MakeButton(p, "Close", onClose, 64f, 30f);
             input.ActivateInputField();
         }
 
@@ -494,34 +493,37 @@ namespace TechLib
             if (openCategory == null)
             {
                 var p = Modal.Open("Librarian's Journal", 1000f, 900f);
-                UIKit.MakeText(p, learned.Count + " of " + TopicDatabase.All.Count + " topics learned", 28f, UIKit.MutedColor);
+                UIKit.MakeText(p, learned.Count + " of " + TopicDatabase.All.Count + " topics learned", 30f, UIKit.MutedColor);
+                // the categories scroll on a short screen, so the text keeps its full size
+                var list = UIKit.MakeScrollArea(p, 8f);
                 foreach (Category c in Enum.GetValues(typeof(Category)))
                 {
                     var cat = c;
                     var topics = TopicDatabase.ByCategory(c);
                     int done = 0;
                     foreach (var t in topics) if (learned.Contains(t.Id)) done++;
-                    UIKit.MakeButton(p, c.Label() + "   " + done + " / " + topics.Count, () => ShowJournal(cat, onRead, onClose), 58f, 28f);
-                    UIKit.MakeProgressBar(p, topics.Count == 0 ? 0f : done / (float)topics.Count, c.ShelfColor());
+                    UIKit.MakeButton(list, c.Label() + "   " + done + " / " + topics.Count, () => ShowJournal(cat, onRead, onClose), 66f, 32f);
+                    UIKit.MakeProgressBar(list, topics.Count == 0 ? 0f : done / (float)topics.Count, c.ShelfColor());
                 }
-                UIKit.AddSpacer(p, 4f);
-                var row = UIKit.MakeRow(p, 60f);
-                UIKit.MakeButton(row, "Badges & Stats", () => ShowBadges(() => ShowJournal(null, onRead, onClose)), 60f, 28f);
-                UIKit.MakeButton(row, "Close", onClose, 60f, 28f);
+                var row = UIKit.MakeRow(p, 64f);
+                UIKit.MakeButton(row, "Badges & Stats", () => ShowBadges(() => ShowJournal(null, onRead, onClose)), 64f, 30f);
+                UIKit.MakeButton(row, "Close", onClose, 64f, 30f);
             }
             else
             {
                 var c = openCategory.Value;
                 var p = Modal.Open(c.Label(), 1000f, 900f);
-                UIKit.MakeText(p, "Select a learned topic to read it again.", 26f, UIKit.MutedColor);
+                UIKit.MakeText(p, "Select a learned topic to read it again.", 30f, UIKit.MutedColor);
+                // the topics scroll on a short screen, so the text keeps its full size
+                var list = UIKit.MakeScrollArea(p, 8f);
                 foreach (var t in TopicDatabase.ByCategory(c))
                 {
                     var topic = t;
                     bool known = learned.Contains(t.Id);
-                    var b = UIKit.MakeButton(p, known ? t.Title : "? ? ?   (not learned yet)", known ? (Action)(() => onRead(topic, c)) : null, 58f, 27f);
+                    var b = UIKit.MakeButton(list, known ? t.Title : "? ? ?   (not learned yet)", known ? (Action)(() => onRead(topic, c)) : null, 64f, 30f);
                     b.interactable = known;
                 }
-                UIKit.MakeButton(p, "Back", () => ShowJournal(null, onRead, onClose), 60f, 28f);
+                UIKit.MakeButton(p, "Back", () => ShowJournal(null, onRead, onClose), 64f, 30f);
             }
         }
     }

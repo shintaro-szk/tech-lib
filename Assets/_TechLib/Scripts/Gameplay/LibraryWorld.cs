@@ -199,28 +199,32 @@ namespace TechLib
 
         void BuildRoom()
         {
-            BoxTex("Floor", root, new Vector3(0f, -0.1f, 0f), new Vector3(16.4f, 0.2f, 14.4f), PixelArt.Planks, Color.white, new Vector2(16f, 14f), true);
-            BoxTex("Ceiling", root, new Vector3(0f, 3.7f, 0f), new Vector3(16.4f, 0.2f, 14.4f), PixelArt.WoodPanel, new Color(0.75f, 0.62f, 0.5f), new Vector2(8f, 7f), true);
+            // The big surfaces are built from tiles. The web build lights each object with at most 8 nearby lamps;
+            // one 16 m ceiling is reached by all the chandeliers, and the lamps that did not fit turned on and off
+            // as the camera moved. A tile is reached only by the lamps near it. Each tile has whole texture repeats,
+            // so the seams do not show. One invisible box per surface does the collisions.
+            TiledBox("Floor", new Vector3(0f, -0.1f, 0f), new Vector3(16.4f, 0.2f, 14.4f), MakeMat(PixelArt.Planks, Color.white, new Vector2(4f, 4f)), 4, 4, true);
+            TiledBox("Ceiling", new Vector3(0f, 3.7f, 0f), new Vector3(16.4f, 0.2f, 14.4f), MakeMat(PixelArt.WoodPanel, new Color(0.75f, 0.62f, 0.5f), new Vector2(2f, 2f)), 4, 4, true);
             // ceiling beams
             foreach (float bz in new[] { -6.2f, -2.4f, 2.4f, 6.2f })   // between the bookcases
-                BoxTex("Beam", root, new Vector3(0f, 3.52f, bz), new Vector3(16f, 0.18f, 0.22f), PixelArt.Planks, new Color(0.75f, 0.6f, 0.5f), new Vector2(8f, 1f));
+                TiledBox("Beam", new Vector3(0f, 3.52f, bz), new Vector3(16f, 0.18f, 0.22f), MakeMat(PixelArt.Planks, new Color(0.75f, 0.6f, 0.5f), new Vector2(2f, 1f)), 4, 1, false);
 
             wallMaterials.Clear();
-            WallPart("Wall Back", new Vector3(0f, 1.8f, -7.1f), new Vector3(16.4f, 3.7f, 0.2f), new Vector2(8f, 2f));
-            WallPart("Wall Left", new Vector3(-8.1f, 1.8f, 0f), new Vector3(0.2f, 3.7f, 14.4f), new Vector2(7f, 2f));
-            WallPart("Wall Right", new Vector3(8.1f, 1.8f, 0f), new Vector3(0.2f, 3.7f, 14.4f), new Vector2(7f, 2f));
+            WallPart("Wall Back", new Vector3(0f, 1.8f, -7.1f), new Vector3(16.4f, 3.7f, 0.2f), 4, 1);
+            WallPart("Wall Left", new Vector3(-8.1f, 1.8f, 0f), new Vector3(0.2f, 3.7f, 14.4f), 1, 4);
+            WallPart("Wall Right", new Vector3(8.1f, 1.8f, 0f), new Vector3(0.2f, 3.7f, 14.4f), 1, 4);
             // front wall is split around the archway opening (x -1.05 .. 1.05)
-            WallPart("Wall Front L", new Vector3(-4.65f, 1.8f, 7.1f), new Vector3(7.1f, 3.7f, 0.2f), new Vector2(3.5f, 2f));
-            WallPart("Wall Front R", new Vector3(4.65f, 1.8f, 7.1f), new Vector3(7.1f, 3.7f, 0.2f), new Vector2(3.5f, 2f));
+            WallPart("Wall Front L", new Vector3(-4.65f, 1.8f, 7.1f), new Vector3(7.1f, 3.7f, 0.2f), 2, 1);
+            WallPart("Wall Front R", new Vector3(4.65f, 1.8f, 7.1f), new Vector3(7.1f, 3.7f, 0.2f), 2, 1);
             defaultWallColor = Color.white;
 
             // wainscoting (carved panels) + rail
             var panelTint = new Color(0.9f, 0.85f, 0.8f);
-            BoxTex("Wainscot Back", root, new Vector3(0f, 0.5f, -6.98f), new Vector3(16f, 1f, 0.05f), PixelArt.WoodPanel, panelTint, new Vector2(16f, 1f));
+            TiledBox("Wainscot Back", new Vector3(0f, 0.5f, -6.98f), new Vector3(16f, 1f, 0.05f), MakeMat(PixelArt.WoodPanel, panelTint, new Vector2(4f, 1f)), 4, 1, false);
             BoxTex("Wainscot Front L", root, new Vector3(-4.6f, 0.5f, 6.98f), new Vector3(6.8f, 1f, 0.05f), PixelArt.WoodPanel, panelTint, new Vector2(7f, 1f));
             BoxTex("Wainscot Front R", root, new Vector3(4.6f, 0.5f, 6.98f), new Vector3(6.8f, 1f, 0.05f), PixelArt.WoodPanel, panelTint, new Vector2(7f, 1f));
-            BoxTex("Wainscot Left", root, new Vector3(-7.98f, 0.5f, 0f), new Vector3(0.05f, 1f, 14f), PixelArt.WoodPanel, panelTint, new Vector2(14f, 1f));
-            BoxTex("Wainscot Right", root, new Vector3(7.98f, 0.5f, 0f), new Vector3(0.05f, 1f, 14f), PixelArt.WoodPanel, panelTint, new Vector2(14f, 1f));
+            TiledBox("Wainscot Left", new Vector3(-7.98f, 0.5f, 0f), new Vector3(0.05f, 1f, 14f), MakeMat(PixelArt.WoodPanel, panelTint, new Vector2(2f, 1f)), 1, 7, false);
+            TiledBox("Wainscot Right", new Vector3(7.98f, 0.5f, 0f), new Vector3(0.05f, 1f, 14f), MakeMat(PixelArt.WoodPanel, panelTint, new Vector2(2f, 1f)), 1, 7, false);
             Box("Rail Back", root, new Vector3(0f, 1.02f, -6.95f), new Vector3(16f, 0.06f, 0.08f), PixelArt.WoodDark, false);
 
             BuildArchway();
@@ -237,11 +241,36 @@ namespace TechLib
             BoxTex("Desk Rug", root, new Vector3(0f, 0.01f, -1.6f), new Vector3(3.4f, 0.012f, 1.6f), PixelArt.Carpet, new Color(0.85f, 0.8f, 0.8f), new Vector2(3.4f, 1.6f));
         }
 
-        void WallPart(string name, Vector3 pos, Vector3 scale, Vector2 tiling)
+        /// <summary>A wall built from tiles (see BuildRoom). All tiles of a wall share one material instance, so wall themes tint them all.</summary>
+        void WallPart(string name, Vector3 pos, Vector3 scale, int tilesX, int tilesZ)
         {
-            // each wall piece gets its own material instance so wall themes can tint them all
-            var go = Prim(PrimitiveType.Cube, name, root, pos, scale, new Material(MakeMat(PixelArt.Plaster, Color.white, tiling)), true);
-            wallMaterials.Add(go.GetComponent<Renderer>().sharedMaterial);
+            // each tile: 2 x 2 plaster repeats (about 2 m wide, as before)
+            var mat = new Material(MakeMat(PixelArt.Plaster, Color.white, new Vector2(2f, 2f)));
+            TiledBox(name, pos, scale, mat, tilesX, tilesZ, true);
+            wallMaterials.Add(mat);
+        }
+
+        /// <summary>
+        /// A box made of tilesX x tilesZ equal tiles (visual only), plus one invisible full-size collider when collider is true.
+        /// The material's tiling is for one tile.
+        /// </summary>
+        void TiledBox(string name, Vector3 center, Vector3 size, Material mat, int tilesX, int tilesZ, bool collider)
+        {
+            var group = new GameObject(name).transform;
+            group.SetParent(root, false);
+            group.localPosition = center;
+            var tile = new Vector3(size.x / tilesX, size.y, size.z / tilesZ);
+            for (int ix = 0; ix < tilesX; ix++)
+                for (int iz = 0; iz < tilesZ; iz++)
+                {
+                    var local = new Vector3((ix + 0.5f) * tile.x - size.x * 0.5f, 0f, (iz + 0.5f) * tile.z - size.z * 0.5f);
+                    Prim(PrimitiveType.Cube, name + " Tile", group, local, tile, mat);
+                }
+            if (collider)
+            {
+                var box = group.gameObject.AddComponent<BoxCollider>();
+                box.size = size;
+            }
         }
 
         /// <summary>Grand stone archway over the entrance with the reference corridor art glowing behind it.</summary>

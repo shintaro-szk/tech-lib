@@ -112,6 +112,8 @@ The scenes are in `Assets/Scenes`. The game uses two scenes: `MainMenu` and `Lib
 
 While you walk, the mouse is locked to the game and the pointer does not show. Use the keys above for the buttons on the screen. When a menu or a pop-up opens, the game unlocks the mouse and the pointer shows, also in fullscreen.
 
+Long lists in pop-ups (the shop, the journal, badges, books) scroll. Drag the list, or use the mouse wheel or the scrollbar. On a small screen the text keeps its full size.
+
 If you are stuck, or you fall out of the room, open the Pause menu and select **Return to Desk**. If you get out of the room, the game also brings you back automatically.
 
 To close the game, select **LEAVE** on the start screen. In a web browser, a page cannot close its tab. The game leaves fullscreen and tells you to close the tab.

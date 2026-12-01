@@ -152,7 +152,8 @@ namespace TechLib
         /// <summary>Points breakdown after a patron. Lines are "label|value" (see ScoreSystem).</summary>
         public void ShowSummary(string title, System.Collections.Generic.List<string> lines, Action onContinue)
         {
-            var p = Modal.Open(title, 900f, 820f);
+            var board = Modal.Open(title, 900f, 820f);
+            var p = UIKit.MakeScrollArea(board, 6f);   // the rows scroll on a short screen, so the text keeps its size
             foreach (var line in lines)
             {
                 var parts = line.Split('|');
@@ -182,28 +183,31 @@ namespace TechLib
                 }
                 else
                 {
-                    var row = UIKit.MakeRow(p, 40f);
+                    var row = UIKit.MakeRow(p, 44f);
                     bool missed = value == "-";
-                    UIKit.MakeText(row, label, 28f, missed ? UIKit.MutedColor : UIKit.TextColor, TextAlignmentOptions.Left);
-                    UIKit.MakeText(row, missed ? "<size=80%>missed</size>" : value, 28f, missed ? UIKit.MutedColor : UIKit.AccentColor, TextAlignmentOptions.Right);
+                    UIKit.MakeText(row, label, 30f, missed ? UIKit.MutedColor : UIKit.TextColor, TextAlignmentOptions.Left);
+                    UIKit.MakeText(row, missed ? "<size=80%>missed</size>" : value, 30f, missed ? UIKit.MutedColor : UIKit.AccentColor, TextAlignmentOptions.Right);
                 }
             }
-            var spacer = UIKit.MakeRect(p, "Flex");
-            spacer.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-            UIKit.MakeButton(p, "Next patron", onContinue, 70f, 32f);
+            UIKit.MakeButton(board, "Next patron", onContinue, 70f, 32f);
         }
 
-        public void ShowShop(SaveData d, Func<Upgrade, string> buy, Action onClose)
+        public void ShowShop(SaveData d, Func<Upgrade, string> buy, Action onClose, float scrollTo = 1f)
         {
             var p = Modal.Open("Library Shop", 1150f, 940f);
-            UIKit.MakeText(p, "You have <color=#ffd24d>● " + d.coins.ToString("N0") + " coins</color>. Earn more by serving patrons.", 28f, UIKit.MutedColor);
+            UIKit.MakeText(p, "You have <color=#ffd24d>● " + d.coins.ToString("N0") + " coins</color>. Earn more by serving patrons.", 30f, UIKit.MutedColor);
+            // the items scroll on a short screen, so the text keeps its full size
+            var list = UIKit.MakeScrollArea(p, 12f);
             foreach (var u in Upgrades.All)
             {
                 var up = u;
                 bool owned = d.ownedUpgrades.Contains(u.Id);
                 bool active = u.IsTheme && d.activeTheme == u.Id;
-                var row = UIKit.MakeRow(p, 62f, 14f);
-                var info = UIKit.MakeText(row, "<b>" + u.Name + "</b>\n<size=85%><color=#c9a66a>" + u.Description + "</color></size>", 27f, UIKit.TextColor, TextAlignmentOptions.Left);
+                var row = UIKit.MakeRow(list, 86f, 16f);
+                var info = UIKit.MakeText(row, "<b>" + u.Name + "</b>\n<size=80%><color=#c9a66a>" + u.Description + "</color></size>", 32f, UIKit.TextColor, TextAlignmentOptions.Left);
+                info.enableAutoSizing = true;   // a long description gets a little smaller instead of spilling out of its row
+                info.fontSizeMin = 24f;
+                info.fontSizeMax = 32f;
                 info.gameObject.AddComponent<LayoutElement>().flexibleWidth = 3f;
 
                 string label;
@@ -213,13 +217,26 @@ namespace TechLib
                 var btn = UIKit.MakeButton(row, label, () =>
                 {
                     string msg = buy(up);
-                    ShowShop(SaveSystem.Data, buy, onClose);
+                    // build the shop again with the new coins, at the same scroll position
+                    var sr = list.GetComponentInParent<ScrollRect>();
+                    float scroll = sr != null ? sr.verticalNormalizedPosition : 1f;
+                    ShowShop(SaveSystem.Data, buy, onClose, scroll);
                     if (!string.IsNullOrEmpty(msg)) Toast(msg);
-                }, 56f, 26f);
+                }, 64f, 28f);
                 btn.gameObject.GetComponent<LayoutElement>().flexibleWidth = 1f;
                 btn.interactable = !(owned && !u.IsTheme) && (owned || d.coins >= u.Price);
             }
-            UIKit.MakeButton(p, "Close", onClose, 60f, 28f);
+            UIKit.MakeButton(p, "Close", onClose, 64f, 30f);
+            if (scrollTo < 1f) StartCoroutine(RestoreScroll(list, scrollTo));
+        }
+
+        /// <summary>Puts a rebuilt list back at its old scroll position (after its layout is done).</summary>
+        static IEnumerator RestoreScroll(RectTransform list, float position)
+        {
+            yield return null;
+            if (list == null) yield break;
+            var sr = list.GetComponentInParent<ScrollRect>();
+            if (sr != null) sr.verticalNormalizedPosition = position;
         }
 
         public void ShowBadges(Action onBack)
@@ -228,37 +245,40 @@ namespace TechLib
             var p = Modal.Open("Badges & Stats", 1150f, 920f);
             var rank = Ranks.For(d.totalScore);
             UIKit.MakeText(p,
-                "Rank: <b>" + rank.Title + "</b>   |   Score " + d.totalScore.ToString("N0") +
-                "   |   Patrons " + d.patronsServed + "   |   Perfect " + d.perfectCount + "   |   Best streak " + d.bestStreak,
-                24f, UIKit.MutedColor);
+                "Rank: <b>" + rank.Title + "</b>   |   Score " + d.totalScore.ToString("N0") + "   |   Patrons " + d.patronsServed +
+                "\nPerfect " + d.perfectCount + "   |   Best streak " + d.bestStreak + "   |   Badges " + d.unlockedBadges.Count + " / " + Achievements.All.Count,
+                28f, UIKit.MutedColor);
 
-            var grid = UIKit.MakeRect(p, "Grid");
-            grid.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            // two wide columns of badges that scroll on a short screen, so the text keeps its full size
+            var list = UIKit.MakeScrollArea(p, 0f);
+            var grid = UIKit.MakeRect(list, "Grid");
             var g = grid.gameObject.AddComponent<GridLayoutGroup>();
-            g.cellSize = new Vector2(340f, 92f);
-            g.spacing = new Vector2(12f, 10f);
+            g.cellSize = new Vector2(490f, 128f);
+            g.spacing = new Vector2(14f, 12f);
+            g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            g.constraintCount = 2;
             g.childAlignment = TextAnchor.UpperCenter;
             foreach (var a in Achievements.All)
             {
                 bool got = d.unlockedBadges.Contains(a.Id);
                 var cell = got ? UIKit.MakeParchment(grid, "Badge") : UIKit.Skin(UIKit.MakePanel(grid, "Badge", Color.white), PixelArt.Trough, 3f);
                 var t = UIKit.MakeText(cell.transform,
-                    (got ? "<color=#3a2210>" : "<color=#8a7458>(locked) ") + a.Title + "</color>\n<size=85%><color=" + (got ? "#6e4220" : "#6e5a44") + ">" + a.Description + "</color></size>",
-                    22f, UIKit.TextColor, TextAlignmentOptions.Left);
+                    (got ? "<color=#3a2210>" : "<color=#d2b88c>(locked) ") + a.Title + "</color>\n<size=85%><color=" + (got ? "#6e4220" : "#b49a74") + ">" + a.Description + "</color></size>",
+                    30f, UIKit.TextColor, TextAlignmentOptions.Left);
                 t.fontSharedMaterial = UIKit.CleanFontMaterial;   // dark ink on parchment/troughs: no outline
-                t.enableAutoSizing = true;                         // long descriptions shrink instead of overflowing
-                t.fontSizeMin = 16f;
-                t.fontSizeMax = 22f;
-                UIKit.Stretch(t.rectTransform, 20f);
+                t.enableAutoSizing = true;                         // a long description gets a little smaller instead of overflowing
+                t.fontSizeMin = 22f;
+                t.fontSizeMax = 30f;
+                UIKit.Stretch(t.rectTransform, 18f);
                 if (got)
                 {
-                    t.margin = new Vector4(44f, 0f, 0f, 0f);
-                    var icon = UIKit.MakeIcon(cell.transform, PixelArt.Trophy, 3f);
+                    t.margin = new Vector4(58f, 0f, 0f, 0f);
+                    var icon = UIKit.MakeIcon(cell.transform, PixelArt.Trophy, 4f);
                     icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-                    icon.rectTransform.anchoredPosition = new Vector2(38f, 0f);
+                    icon.rectTransform.anchoredPosition = new Vector2(44f, 0f);
                 }
             }
-            UIKit.MakeButton(p, "Back", onBack, 60f, 28f);
+            UIKit.MakeButton(p, "Back", onBack, 64f, 30f);
         }
     }
 }

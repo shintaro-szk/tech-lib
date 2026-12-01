@@ -400,6 +400,75 @@ namespace TechLib
             return row;
         }
 
+        /// <summary>
+        /// A vertical scroll list inside a pop-up board. Returns the content: add the list items to it.
+        /// The board then keeps a height that fits the screen (see ModalFit) and the list scrolls
+        /// (drag on a touch screen, mouse wheel or the scrollbar on a computer), so the text keeps its full size.
+        /// Put the Close or Back buttons on the board, after the list, so they always show.
+        /// </summary>
+        public static RectTransform MakeScrollArea(RectTransform panel, float spacing = 10f)
+        {
+            var root = MakeRect(panel, "Scroll");
+            var le = root.gameObject.AddComponent<LayoutElement>();
+            le.flexibleHeight = 1f;
+            le.minHeight = 140f;
+
+            var viewport = MakeRect(root, "Viewport");
+            Stretch(viewport);
+            viewport.offsetMax = new Vector2(-30f, 0f);   // room for the scrollbar
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var hit = viewport.gameObject.AddComponent<Image>();   // a drag in the gaps between items also scrolls
+            hit.color = new Color(0f, 0f, 0f, 0f);
+
+            var content = MakeRect(viewport, "Content");
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.offsetMin = content.offsetMax = Vector2.zero;
+            var v = content.gameObject.AddComponent<VerticalLayoutGroup>();
+            v.spacing = spacing;
+            v.padding = new RectOffset(0, 0, 4, 8);
+            v.childControlWidth = v.childControlHeight = true;
+            v.childForceExpandWidth = true;
+            v.childForceExpandHeight = false;
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var bar = Skin(MakePanel(root, "Scrollbar", Color.white), PixelArt.Trough, 2f);
+            bar.rectTransform.anchorMin = new Vector2(1f, 0f);
+            bar.rectTransform.anchorMax = new Vector2(1f, 1f);
+            bar.rectTransform.pivot = new Vector2(1f, 0.5f);
+            bar.rectTransform.sizeDelta = new Vector2(18f, 0f);
+            bar.rectTransform.anchoredPosition = Vector2.zero;
+            var slide = MakeRect(bar.rectTransform, "Sliding Area");
+            Stretch(slide, 2f);
+            var handle = Skin(MakePanel(slide, "Handle", Color.white), PixelArt.WoodFrame(1), 2f);
+            handle.rectTransform.offsetMin = handle.rectTransform.offsetMax = Vector2.zero;
+            var scrollbar = bar.gameObject.AddComponent<Scrollbar>();
+            scrollbar.handleRect = handle.rectTransform;
+            scrollbar.targetGraphic = handle;
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+
+            var sr = root.gameObject.AddComponent<ScrollRect>();
+            sr.content = content;
+            sr.viewport = viewport;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Elastic;
+            sr.elasticity = 0.08f;
+            sr.inertia = true;
+            sr.decelerationRate = 0.12f;
+            sr.scrollSensitivity = ScrollWheelStep;
+            sr.verticalScrollbar = scrollbar;
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;   // only when the list is longer than the board
+
+            var fit = panel.GetComponentInParent<ModalFit>();
+            if (fit != null) fit.scrolls = true;
+            return content;
+        }
+
+        /// <summary>UI units that one mouse-wheel step scrolls a list.</summary>
+        public const float ScrollWheelStep = 30f;
+
         public static void AddSpacer(Transform parent, float height)
         {
             var rt = MakeRect(parent, "Spacer");
@@ -610,8 +679,12 @@ namespace TechLib
         const float MarginY = 120f;
         const float PlaqueOverhang = 50f;
 
+        const float MinScrollHeight = 520f;
+
         public RectTransform panel;
         public float designHeight;
+        /// <summary>The board has a scroll list (UIKit.MakeScrollArea): it fits the screen and the list scrolls.</summary>
+        public bool scrolls;
         RectTransform canvasRect;
 
         void LateUpdate()
@@ -624,15 +697,28 @@ namespace TechLib
                 canvasRect = c.rootCanvas.GetComponent<RectTransform>();
             }
 
-            // content taller than the board? grow the board so nothing spills past its bottom edge
-            float needed = Mathf.Max(designHeight, LayoutUtility.GetPreferredHeight(panel));
+            Vector2 screen = canvasRect.rect.size;
+            // short screens (a phone in landscape): a smaller margin, so the board can be taller and its text larger
+            float marginY = screen.y < 800f ? 56f : MarginY;
+            float freeY = screen.y - marginY - PlaqueOverhang;
+
+            float needed;
+            if (scrolls)
+            {
+                // a scroll board fits the screen (not smaller than MinScrollHeight); its list scrolls
+                needed = Mathf.Max(MinScrollHeight, Mathf.Min(designHeight, freeY));
+            }
+            else
+            {
+                // content taller than the board? grow the board so nothing spills past its bottom edge
+                needed = Mathf.Max(designHeight, LayoutUtility.GetPreferredHeight(panel));
+            }
             if (Mathf.Abs(panel.sizeDelta.y - needed) > 0.5f)
                 panel.sizeDelta = new Vector2(panel.sizeDelta.x, needed);
 
-            Vector2 screen = canvasRect.rect.size;
             float scale = Mathf.Min(1f,
                 (screen.x - MarginX) / Mathf.Max(1f, panel.sizeDelta.x),
-                (screen.y - MarginY) / Mathf.Max(1f, needed + PlaqueOverhang));
+                freeY / Mathf.Max(1f, needed));
             scale = Mathf.Max(0.3f, scale);
             transform.localScale = new Vector3(scale, scale, 1f);
             // the plaque overhangs the top edge, so nudge the board down by half of it
@@ -659,40 +745,43 @@ namespace TechLib
         {
             var panel = host.Open("Settings", 780f, 900f);
             var data = SaveSystem.Data;
+            // the controls scroll on a short screen, so they keep their full size
+            var list = UIKit.MakeScrollArea(panel, 8f);
 
-            UIKit.MakeText(panel, "Master volume", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
-            UIKit.MakeSlider(panel, 0f, 1f, data.volume, v => { data.volume = v; SaveSystem.ApplySettings(); });
-            UIKit.MakeText(panel, "Music", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
-            UIKit.MakeSlider(panel, 0f, 1f, data.musicVolume, v => { data.musicVolume = v; SaveSystem.ApplySettings(); });
-            UIKit.MakeText(panel, "Sound effects", 28f, UIKit.TextColor, TextAlignmentOptions.Left);
-            UIKit.MakeSlider(panel, 0f, 1f, data.sfxVolume, v => { data.sfxVolume = v; SaveSystem.ApplySettings(); });
-            var sensLabel = UIKit.MakeText(panel, SensitivityLabel(data.sensitivity), 28f, UIKit.TextColor, TextAlignmentOptions.Left);
-            UIKit.MakeSlider(panel, SaveSystem.MinSensitivity, SaveSystem.MaxSensitivity, data.sensitivity, v =>
+
+            UIKit.MakeText(list, "Master volume", 30f, UIKit.TextColor, TextAlignmentOptions.Left);
+            UIKit.MakeSlider(list, 0f, 1f, data.volume, v => { data.volume = v; SaveSystem.ApplySettings(); });
+            UIKit.MakeText(list, "Music", 30f, UIKit.TextColor, TextAlignmentOptions.Left);
+            UIKit.MakeSlider(list, 0f, 1f, data.musicVolume, v => { data.musicVolume = v; SaveSystem.ApplySettings(); });
+            UIKit.MakeText(list, "Sound effects", 30f, UIKit.TextColor, TextAlignmentOptions.Left);
+            UIKit.MakeSlider(list, 0f, 1f, data.sfxVolume, v => { data.sfxVolume = v; SaveSystem.ApplySettings(); });
+            var sensLabel = UIKit.MakeText(list, SensitivityLabel(data.sensitivity), 30f, UIKit.TextColor, TextAlignmentOptions.Left);
+            UIKit.MakeSlider(list, SaveSystem.MinSensitivity, SaveSystem.MaxSensitivity, data.sensitivity, v =>
             {
                 data.sensitivity = v;
                 sensLabel.text = SensitivityLabel(v);
             });
 
-            UIKit.AddSpacer(panel, 4f);
+            UIKit.AddSpacer(list, 4f);
             Button fs = null;
             // Windows: the window mode. Web: the whole page goes fullscreen (or back) at once after this click.
-            fs = UIKit.MakeButton(panel, "Fullscreen: " + (data.fullscreen ? "On" : "Off"), () =>
+            fs = UIKit.MakeButton(list, "Fullscreen: " + (data.fullscreen ? "On" : "Off"), () =>
             {
                 data.fullscreen = !data.fullscreen;
                 SaveSystem.ApplySettings();
                 UIKit.SetLabel(fs, "Fullscreen: " + (data.fullscreen ? "On" : "Off"));
-            }, 60f, 28f);
+            }, 64f, 30f);
 
             Button px = null;
-            px = UIKit.MakeButton(panel, PixelLabel(data.pixelSize), () =>
+            px = UIKit.MakeButton(list, PixelLabel(data.pixelSize), () =>
             {
                 // cycle Off (1) -> Soft (2) -> Retro (3) -> Off
                 data.pixelSize = data.pixelSize == 1 ? 2 : data.pixelSize == 2 ? 3 : 1;
                 UIKit.SetLabel(px, PixelLabel(data.pixelSize));
                 SaveSystem.Save();
-            }, 60f, 28f);
+            }, 64f, 30f);
 
-            UIKit.MakeButton(panel, "Reset progress", () =>
+            UIKit.MakeButton(list, "Reset progress", () =>
             {
                 SaveSystem.Save();
                 host.Confirm("Reset progress?",
@@ -700,9 +789,9 @@ namespace TechLib
                     "Reset",
                     () => { SaveSystem.ResetProgress(); if (onReset != null) onReset(); },
                     () => Open(host, onBack, onReset));
-            }, 60f, 28f);
+            }, 64f, 30f);
 
-            UIKit.AddSpacer(panel, 4f);
+            UIKit.AddSpacer(panel, 2f);
             UIKit.MakeButton(panel, "Back", () => { SaveSystem.Save(); if (onBack != null) onBack(); }, 64f, 30f);
         }
     }
