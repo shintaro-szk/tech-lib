@@ -433,10 +433,23 @@ namespace TechLib
             t.fontSizeMax = size;
             t.alignment = TextAlignmentOptions.Center;
             t.color = Color.white;
-            t.outlineWidth = 0.2f;
-            t.outlineColor = Color.black;
+            // one shared outline material: setting outlineWidth on each label made a material copy per patron
+            // that was never freed, so the material count grew all session long
+            t.fontSharedMaterial = OutlineMaterial();
             t.rectTransform.sizeDelta = rect;
             return t;
+        }
+
+        static Material outlineMaterial;
+
+        static Material OutlineMaterial()
+        {
+            if (outlineMaterial != null) return outlineMaterial;
+            outlineMaterial = new Material(UIKit.DefaultFont.material) { name = "TechLib Label Outline" };
+            outlineMaterial.EnableKeyword("OUTLINE_ON");
+            outlineMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.2f);
+            outlineMaterial.SetColor(ShaderUtilities.ID_OutlineColor, Color.black);
+            return outlineMaterial;
         }
 
         public void SetBubble(string text)
@@ -447,7 +460,7 @@ namespace TechLib
             if (on)
             {
                 bubble.text = text;
-                bubble.outlineWidth = 0f;
+                bubble.fontSharedMaterial = UIKit.DefaultFont.material;   // no outline, and no material copy
                 talkTime = 1.2f;
             }
         }

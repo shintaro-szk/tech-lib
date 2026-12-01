@@ -216,6 +216,20 @@ namespace TechLib
 
             BuildScoreHud();
 
+            // Admin Demo: a small, quiet tag under the score panel
+            if (SaveSystem.IsDemo)
+            {
+                // a dark plate behind it, so it stays readable over bright shelf signs
+                var plate = UIKit.MakePanel(hud.transform, "Demo Tag", new Color(0.12f, 0.07f, 0.03f, 0.82f));
+                plate.raycastTarget = false;
+                plate.rectTransform.anchorMin = plate.rectTransform.anchorMax = new Vector2(1f, 1f);
+                plate.rectTransform.pivot = new Vector2(1f, 1f);
+                plate.rectTransform.anchoredPosition = new Vector2(-24f, -340f);
+                plate.rectTransform.sizeDelta = new Vector2(360f, 40f);
+                var demo = UIKit.MakeText(plate.transform, "ADMIN DEMO  <size=80%><color=#c9a66a>nothing is saved</color></size>", 22f, UIKit.AccentColor);
+                UIKit.Stretch(demo.rectTransform, 4f);
+            }
+
             // PAUSE button for keyboard and mouse: same place as the touch PAUSE button (top right, under the score panel).
             // It sends the same action as the touch button, so LibraryGame handles it like Esc.
             var pause = UIKit.MakeButton(hud.transform, PauseKeys, () => TouchInput.Press(TouchAction.Pause), 64f, 26f);
@@ -322,11 +336,20 @@ namespace TechLib
 
         public void HideRequest() { requestPanel.SetActive(false); }
 
+        string lastPrompt;
+
+        /// <summary>Called every frame: it changes the HUD only when the prompt really changes (no canvas rebuild each frame).</summary>
         public void SetPrompt(string text)
         {
-            promptText.text = text ?? "";
-            crosshair.color = string.IsNullOrEmpty(text) ? new Color(1f, 0.9f, 0.6f, 0.7f) : UIKit.AccentColor;
-            crosshair.rectTransform.sizeDelta = string.IsNullOrEmpty(text) ? new Vector2(8f, 8f) : new Vector2(12f, 12f);
+            text = text ?? "";
+            if (text == lastPrompt) return;
+            bool hadText = !string.IsNullOrEmpty(lastPrompt);
+            lastPrompt = text;
+            promptText.text = text;
+            bool hasText = text.Length > 0;
+            if (hasText == hadText && crosshair.rectTransform.sizeDelta.x > 0f) return;
+            crosshair.color = hasText ? UIKit.AccentColor : new Color(1f, 0.9f, 0.6f, 0.7f);
+            crosshair.rectTransform.sizeDelta = hasText ? new Vector2(12f, 12f) : new Vector2(8f, 8f);
         }
 
         public void SetHolding(TopicData topic)

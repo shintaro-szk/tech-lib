@@ -149,10 +149,86 @@ namespace TechLib
             data.sensitivity = Mathf.Clamp(data.sensitivity, MinSensitivity, MaxSensitivity);
         }
 
+        static bool dirty;
+
+        /// <summary>
+        /// Asks for a save. Many saves in the same frame become one write at the end of the frame (SaveFlusher),
+        /// because a browser writes the whole save to its storage each time. The Admin Demo saves nothing.
+        /// </summary>
         public static void Save()
         {
+            if (IsDemo) return;
+            if (!Application.isPlaying) { SaveNow(); return; }
+            dirty = true;
+            SaveFlusher.Ensure();
+        }
+
+        /// <summary>Writes a waiting save at once (before a scene change or when the app closes).</summary>
+        public static void Flush()
+        {
+            if (dirty) SaveNow();
+        }
+
+        static void SaveNow()
+        {
+            dirty = false;
+            if (IsDemo) return;
             try { WriteRaw(JsonUtility.ToJson(Data, true)); }
             catch (Exception e) { Debug.LogWarning("TechLib: could not write save file. " + e.Message); }
+        }
+
+        // ---------- Admin Demo ----------
+
+        /// <summary>True while the Admin Demo runs: everything is maxed out and nothing is saved.</summary>
+        public static bool IsDemo { get; private set; }
+
+        /// <summary>
+        /// Starts the Admin Demo with a maxed-out library in memory. The player's real save is not changed;
+        /// ExitDemo brings it back. Only the settings are copied from the real save.
+        /// </summary>
+        public static void EnterDemo()
+        {
+            Flush();
+            var real = Data;
+            var d = new SaveData
+            {
+                volume = real.volume,
+                musicVolume = real.musicVolume,
+                sfxVolume = real.sfxVolume,
+                sensitivity = real.sensitivity,
+                fullscreen = real.fullscreen,
+                pixelSize = real.pixelSize,
+                settingsVersion = SettingsVersion,
+                hasProgress = true,
+                tutorialDone = true,
+                topicIndex = 0,
+                phase = (int)Phase.Request,
+                cycle = 2,                 // the later patrons, with the harder follow-up questions
+                profileIndex = -1,         // the game picks the first patron
+                totalScore = 20000,        // above the top rank (IT Sage)
+                coins = 9999,
+                streak = 25,
+                bestStreak = 40,
+                perfectCount = 100,
+                patronsServed = 150,
+                fastestServe = 12f,
+                activeTheme = Upgrades.ThemeNavy,
+            };
+            foreach (var t in TopicDatabase.All) d.learnedIds.Add(t.Id);
+            foreach (var u in Upgrades.All) d.ownedUpgrades.Add(u.Id);
+            foreach (var a in Achievements.All) d.unlockedBadges.Add(a.Id);
+            data = d;
+            IsDemo = true;
+            dirty = false;
+        }
+
+        /// <summary>Ends the Admin Demo and loads the player's real save again.</summary>
+        public static void ExitDemo()
+        {
+            if (!IsDemo) return;
+            IsDemo = false;
+            dirty = false;
+            Load();
         }
 
         /// <summary>Clears progress (topics, journal, tutorial) but keeps settings.</summary>
@@ -196,5 +272,25 @@ namespace TechLib
             if (Data.fullscreen) Browser.WantFullscreen(true);
 #endif
         }
+    }
+
+    /// <summary>Writes a waiting save at the end of the frame, and when the app pauses, loses focus or closes.</summary>
+    public class SaveFlusher : MonoBehaviour
+    {
+        static SaveFlusher instance;
+
+        public static void Ensure()
+        {
+            if (instance != null) return;
+            var go = new GameObject("Save Flusher");
+            go.hideFlags = HideFlags.HideInHierarchy;
+            DontDestroyOnLoad(go);
+            instance = go.AddComponent<SaveFlusher>();
+        }
+
+        void LateUpdate() { SaveSystem.Flush(); }
+        void OnApplicationPause(bool paused) { if (paused) SaveSystem.Flush(); }
+        void OnApplicationFocus(bool focused) { if (!focused) SaveSystem.Flush(); }
+        void OnApplicationQuit() { SaveSystem.Flush(); }
     }
 }

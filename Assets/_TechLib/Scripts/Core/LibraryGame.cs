@@ -767,6 +767,7 @@ namespace TechLib
         void Leave()
         {
             SaveProgress();
+            SaveSystem.Flush();   // written now, before the scene changes
             Time.timeScale = 1f;
             SceneManager.LoadScene(MainMenuBootstrap.MenuSceneName);
         }
@@ -784,6 +785,7 @@ namespace TechLib
         void OnApplicationQuit()
         {
             if (world != null) SaveProgress();
+            SaveSystem.Flush();
         }
     }
 }

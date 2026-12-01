@@ -72,22 +72,78 @@ namespace TechLib
             return new Vector2(Mathf.Max(1f, Mathf.Round(Mathf.Max(scale.x, scale.z) * 2f)), Mathf.Max(1f, Mathf.Round(scale.y * 2f)));
         }
 
+        static readonly Dictionary<string, Material> emissiveCache = new Dictionary<string, Material>();
+
+        /// <summary>
+        /// Glowing material, cached by colour and intensity: the same glow is one material for the whole room
+        /// (36 chandelier flames were 36 materials). Code that changes a glow at runtime uses renderer.material,
+        /// which makes its own copy.
+        /// </summary>
         public static Material MakeEmissive(Color color, float intensity)
         {
+            string key = ColorUtility.ToHtmlStringRGBA(color) + "|" + intensity.ToString("0.###");
+            Material m;
+            if (emissiveCache.TryGetValue(key, out m) && m != null) return m;
             // Resources/Materials/EmissiveBase keeps the emission shader variant in builds.
             var template = Resources.Load<Material>("Materials/EmissiveBase");
-            var m = template != null ? new Material(template) : new Material(MakeMat(color));
+            m = template != null ? new Material(template) : new Material(MakeMat(color));
             m.color = color;
             m.EnableKeyword("_EMISSION");
             m.SetColor("_EmissionColor", color * intensity);
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            emissiveCache[key] = m;
             return m;
+        }
+
+        static Mesh lowPolySphere;
+
+        /// <summary>
+        /// A sphere with 96 triangles. Unity's built-in sphere has 760, and the room has dozens of small ones
+        /// (candle flames, leaves, fish, a globe); with the pixel style the difference does not show.
+        /// </summary>
+        static Mesh LowPolySphere()
+        {
+            if (lowPolySphere != null) return lowPolySphere;
+            const int seg = 10, rings = 6;
+            var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            for (int r = 0; r <= rings; r++)
+            {
+                float v = r / (float)rings;
+                float phi = v * Mathf.PI;
+                for (int sIdx = 0; sIdx <= seg; sIdx++)
+                {
+                    float u = sIdx / (float)seg;
+                    float theta = u * Mathf.PI * 2f;
+                    var n = new Vector3(Mathf.Sin(phi) * Mathf.Cos(theta), Mathf.Cos(phi), Mathf.Sin(phi) * Mathf.Sin(theta));
+                    verts.Add(n * 0.5f);
+                    normals.Add(n);
+                    uvs.Add(new Vector2(u, 1f - v));
+                }
+            }
+            var tris = new List<int>();
+            for (int r = 0; r < rings; r++)
+                for (int sIdx = 0; sIdx < seg; sIdx++)
+                {
+                    int a = r * (seg + 1) + sIdx, b = a + seg + 1;
+                    if (r > 0) { tris.Add(a); tris.Add(a + 1); tris.Add(b); }
+                    if (r < rings - 1) { tris.Add(a + 1); tris.Add(b + 1); tris.Add(b); }
+                }
+            lowPolySphere = new Mesh { name = "TechLib Low-Poly Sphere" };
+            lowPolySphere.SetVertices(verts);
+            lowPolySphere.SetNormals(normals);
+            lowPolySphere.SetUVs(0, uvs);
+            lowPolySphere.SetTriangles(tris, 0);
+            lowPolySphere.RecalculateBounds();
+            return lowPolySphere;
         }
 
         public static GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat, bool collider = false)
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
+            if (type == PrimitiveType.Sphere) go.GetComponent<MeshFilter>().sharedMesh = LowPolySphere();
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
@@ -166,28 +222,43 @@ namespace TechLib
         /// Books, flames, clock hands and text change at runtime, so they stay separate.
         /// Upgrades are built later (ApplyUpgrades) and are not part of the batches.
         /// </summary>
-        void BatchStaticMeshes()
+        void BatchStaticMeshes() { BatchStaticMeshes(root, null); }
+
+        /// <summary>
+        /// Static-batches the meshes under one part of the room that never move. combined, when given,
+        /// collects the merged meshes, so a part that is built again (the upgrades) can free the old ones.
+        /// </summary>
+        void BatchStaticMeshes(Transform under, List<Mesh> combined)
         {
             var moving = new HashSet<Transform>();
-            foreach (var book in root.GetComponentsInChildren<BookObject>(true)) moving.Add(book.transform);
-            foreach (var clock in root.GetComponentsInChildren<WallClock>(true))
+            foreach (var book in under.GetComponentsInChildren<BookObject>(true)) moving.Add(book.transform);
+            foreach (var clock in under.GetComponentsInChildren<WallClock>(true))
             {
                 if (clock.hourHand != null) moving.Add(clock.hourHand);
                 if (clock.minuteHand != null) moving.Add(clock.minuteHand);
             }
-            foreach (var flicker in root.GetComponentsInChildren<FireFlicker>(true))
+            foreach (var flicker in under.GetComponentsInChildren<FireFlicker>(true))
                 if (flicker.flames != null)
                     foreach (var flame in flicker.flames)
                         if (flame != null) moving.Add(flame);
+            foreach (var fish in under.GetComponentsInChildren<FishSwim>(true)) moving.Add(fish.transform);
+            foreach (var cat in under.GetComponentsInChildren<CatIdle>(true)) moving.Add(cat.transform);
 
             var statics = new List<GameObject>();
-            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            foreach (var mf in under.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (mf.sharedMesh == null || mf.GetComponent<TMP_Text>() != null) continue;
                 if (mf.GetComponent<MeshRenderer>() == null || IsUnder(mf.transform, moving)) continue;
                 statics.Add(mf.gameObject);
             }
-            if (statics.Count > 0) StaticBatchingUtility.Combine(statics.ToArray(), root.gameObject);
+            if (statics.Count == 0) return;
+            StaticBatchingUtility.Combine(statics.ToArray(), under.gameObject);
+            if (combined == null) return;
+            foreach (var go in statics)
+            {
+                var mesh = go.GetComponent<MeshFilter>().sharedMesh;
+                if (mesh != null && mesh.name.StartsWith("Combined Mesh") && !combined.Contains(mesh)) combined.Add(mesh);
+            }
         }
 
         static bool IsUnder(Transform t, HashSet<Transform> set)

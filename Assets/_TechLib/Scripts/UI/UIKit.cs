@@ -354,7 +354,7 @@ namespace TechLib
             fill.rectTransform.offsetMin = fill.rectTransform.offsetMax = Vector2.zero;
         }
 
-        public static TMP_InputField MakeInputField(Transform parent, string placeholder, Action<string> onChanged)
+        public static TMP_InputField MakeInputField(Transform parent, string placeholder, Action<string> onChanged, bool password = false)
         {
             var root = MakeRect(parent, "Input");
             var le = root.gameObject.AddComponent<LayoutElement>();
@@ -381,6 +381,11 @@ namespace TechLib
             input.placeholder = ph;
             input.fontAsset = DefaultFont;
             input.pointSize = 30f;
+            if (password)
+            {
+                input.contentType = TMP_InputField.ContentType.Password;
+                input.asteriskChar = '*';
+            }
             if (onChanged != null) input.onValueChanged.AddListener(v => onChanged(v));
             return input;
         }
@@ -686,6 +691,9 @@ namespace TechLib
         /// <summary>The board has a scroll list (UIKit.MakeScrollArea): it fits the screen and the list scrolls.</summary>
         public bool scrolls;
         RectTransform canvasRect;
+        int frames;
+        float nextMeasure;
+        Vector2 lastScreen;
 
         void LateUpdate()
         {
@@ -698,6 +706,13 @@ namespace TechLib
             }
 
             Vector2 screen = canvasRect.rect.size;
+            // measuring the board's content is a full layout pass: do it while the board settles (the first frames),
+            // when the screen size changes, and 4 times a second for content that changes; not every frame
+            bool measure = frames < 10 || screen != lastScreen || Time.unscaledTime >= nextMeasure;
+            frames++;
+            if (!measure) return;
+            lastScreen = screen;
+            nextMeasure = Time.unscaledTime + 0.25f;
             // short screens (a phone in landscape): a smaller margin, so the board can be taller and its text larger
             float marginY = screen.y < 800f ? 56f : MarginY;
             float freeY = screen.y - marginY - PlaqueOverhang;
@@ -781,15 +796,23 @@ namespace TechLib
                 SaveSystem.Save();
             }, 64f, 30f);
 
-            UIKit.MakeButton(list, "Reset progress", () =>
+            // the Admin Demo has no Reset progress (it saves nothing, and the real save must stay as it is)
+            if (SaveSystem.IsDemo)
             {
-                SaveSystem.Save();
-                host.Confirm("Reset progress?",
-                    "This clears your topics, journal and tutorial so you start from the first patron. Settings are kept.",
-                    "Reset",
-                    () => { SaveSystem.ResetProgress(); if (onReset != null) onReset(); },
-                    () => Open(host, onBack, onReset));
-            }, 64f, 30f);
+                UIKit.MakeText(list, "Admin Demo: settings work, but nothing is saved.", 26f, UIKit.MutedColor);
+            }
+            else
+            {
+                UIKit.MakeButton(list, "Reset progress", () =>
+                {
+                    SaveSystem.Save();
+                    host.Confirm("Reset progress?",
+                        "This clears your topics, journal and tutorial so you start from the first patron. Settings are kept.",
+                        "Reset",
+                        () => { SaveSystem.ResetProgress(); if (onReset != null) onReset(); },
+                        () => Open(host, onBack, onReset));
+                }, 64f, 30f);
+            }
 
             UIKit.AddSpacer(panel, 2f);
             UIKit.MakeButton(panel, "Back", () => { SaveSystem.Save(); if (onBack != null) onBack(); }, 64f, 30f);

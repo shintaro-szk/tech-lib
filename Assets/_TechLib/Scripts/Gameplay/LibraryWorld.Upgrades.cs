@@ -12,6 +12,7 @@ namespace TechLib
         Light deskLamp;
         TextMeshPro terminalText;
         Transform upgradeRoot;
+        readonly System.Collections.Generic.List<Mesh> upgradeBatches = new System.Collections.Generic.List<Mesh>();
 
 
         void BuildShopBoard()
@@ -42,6 +43,9 @@ namespace TechLib
         public void ApplyUpgrades(SaveData d)
         {
             if (upgradeRoot != null) Object.Destroy(upgradeRoot.gameObject);
+            // the merged meshes of the old upgrades are not freed with their objects
+            foreach (var mesh in upgradeBatches) if (mesh != null) Object.Destroy(mesh);
+            upgradeBatches.Clear();
             upgradeRoot = new GameObject("Upgrades").transform;
             upgradeRoot.SetParent(root, false);
             var owned = d.ownedUpgrades;
@@ -110,6 +114,9 @@ namespace TechLib
             if (owned.Contains(Upgrades.Fireplace)) BuildFireplace(new Vector3(-5.9f, 0f, 6.72f));
             if (owned.Contains(Upgrades.Aquarium)) BuildAquarium(new Vector3(5.9f, 0f, 6.65f));
             if (owned.Contains(Upgrades.Cat)) BuildCat(new Vector3(-0.42f, 1.05f, 0.22f));
+
+            // the upgrades that never move join static batches too: a fully upgraded room draws like a new one
+            BatchStaticMeshes(upgradeRoot, upgradeBatches);
         }
 
         void BuildMiniPlant(Vector3 pos)

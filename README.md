@@ -196,6 +196,30 @@ To update the web version, make a new web build into `webgl`. Commit and push th
 
 The game makes the library, the patrons, the textures, and the sounds in code when it starts.
 
+## Admin demo
+
+The **ADMIN DEMO** button on the start screen opens a demo of a finished library. The demo needs the admin password.
+
+In the demo, everything is at the maximum:
+
+* All 60 topics are learned.
+* All badges are unlocked.
+* All upgrades are owned.
+* The rank is IT Sage.
+
+The demo saves nothing. Your own progress does not change. The demo has no **Reset progress** button. To stop the demo, open the Pause menu and select **Leave Library**.
+
+The code keeps only a SHA-256 hash of the password. This is a lock for demos, not a security control.
+
+## Performance
+
+The game keeps the work for each frame small, so it stays smooth on phones and after long play:
+
+* The room merges the parts that do not move into static batches. This includes the upgrades.
+* Small round parts use a low-poly sphere. Glowing parts share one material for each colour.
+* Many saves in one frame become one write.
+* The start screen frees the memory that the library scene used.
+
 ## Source code
 
 The source code is on GitHub: <https://github.com/shintaro-szk/tech-lib>. The start screen, the About page, and the Pause menu have a link to it.

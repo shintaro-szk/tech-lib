@@ -33,6 +33,10 @@ namespace TechLib
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            // back from the Admin Demo: the real save again
+            SaveSystem.ExitDemo();
+            // back from the library: free what the old scene left behind, so a long session does not pile up memory
+            Resources.UnloadUnusedAssets();
 #if !UNITY_WEBGL || UNITY_EDITOR
             // the desktop app: one frame per screen refresh, so the graphics card does not run at 100 % all the time
             QualitySettings.vSyncCount = 1;
@@ -153,6 +157,7 @@ namespace TechLib
             UIKit.MakeButton(col, "LEAVE", OnLeave, 76f, 38f, true);
 
             BuildGitHubBadge(fit);
+            BuildAdminButton(fit);
 
             string status = d.hasProgress
                 ? Ranks.For(d.totalScore).Title + "   |   " + d.totalScore.ToString("N0") + " points   |   " + d.coins + " coins   |   Topics learned " + d.learnedIds.Count + " / " + TopicDatabase.All.Count + "   |   Start continues where you left off"
@@ -187,6 +192,98 @@ namespace TechLib
                 dustSeed[i] = new Vector4((float)rnd.NextDouble(), (float)rnd.NextDouble(),
                     0.025f + (float)rnd.NextDouble() * 0.035f, 0.006f + (float)rnd.NextDouble() * 0.018f);
             }
+        }
+
+        // ---------- Admin Demo ----------
+
+        /// <summary>SHA-256 of the admin password (the plain password is not kept in the code).</summary>
+        const string AdminPasswordHash = "0ad1a494e35d7fac71c249014bc6733d4cf04982b5e96344e44d8538337a8eaa";
+
+        /// <summary>"ADMIN DEMO" plaque at the bottom left, opposite the GitHub plaque.</summary>
+        void BuildAdminButton(RectTransform fit)
+        {
+            var btn = UIKit.MakeButton(fit, "Admin Demo", OnAdmin, 104f, 30f);
+            var rt = (RectTransform)btn.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.12f);
+            rt.pivot = new Vector2(0f, 0f);
+            rt.anchoredPosition = new Vector2(44f, 0f);
+            rt.sizeDelta = new Vector2(340f, 104f);
+            var label = btn.GetComponentInChildren<TextMeshProUGUI>();
+            label.text = "<b>ADMIN DEMO</b>\n<size=66%><color=#C9A66A>maxed-out library</color></size>";
+            label.color = UIKit.AccentColor;
+            label.lineSpacing = -8f;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 18f;
+            label.fontSizeMax = 30f;
+            label.margin = new Vector4(84f, 0f, 14f, 0f);
+            var icon = UIKit.MakeIcon(rt, PixelArt.Trophy, 4f);
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            icon.rectTransform.anchoredPosition = new Vector2(50f, 0f);
+        }
+
+        void OnAdmin()
+        {
+            var p = modal.Open("Admin Demo", 860f, 560f);
+            UIKit.MakeText(p, "Enter the admin password to open a maxed-out library: every topic, badge and upgrade. The demo saves nothing, and your own progress stays as it is.", 28f, UIKit.TextColor);
+            TMP_InputField input = null;
+            TextMeshProUGUI error = null;
+            System.Action tryOpen = () =>
+            {
+                if (CheckAdminPassword(input.text))
+                {
+                    modal.Close();
+                    StartDemo();
+                }
+                else
+                {
+                    AudioManager.Play(Sfx.Wrong, 0.6f);
+                    error.text = "Wrong password.";
+                    StartCoroutine(Refocus(input));
+                }
+            };
+            input = UIKit.MakeInputField(p, "Password", null, true);
+            input.onSubmit.AddListener(v => tryOpen());
+            error = UIKit.MakeText(p, "", 26f, new Color(1f, 0.55f, 0.45f));
+            error.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
+            var row = UIKit.MakeRow(p, 70f);
+            UIKit.MakeButton(row, "Open Demo", () => tryOpen(), 70f, 30f);
+            UIKit.MakeButton(row, "Back", modal.Close, 70f, 30f);
+            input.ActivateInputField();
+        }
+
+        /// <summary>
+        /// Clears the field and focuses it again on the next frame. Inside its own Enter (submit) event the field
+        /// closes itself right after the event, so focusing it there does not hold.
+        /// </summary>
+        static IEnumerator Refocus(TMP_InputField input)
+        {
+            yield return null;
+            if (input == null) yield break;
+            input.text = "";
+            if (UnityEngine.EventSystems.EventSystem.current != null) UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+            input.Select();
+            input.ActivateInputField();
+        }
+
+        static bool CheckAdminPassword(string password)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                var bytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password ?? ""));
+                var sb = new System.Text.StringBuilder(64);
+                foreach (var b in bytes) sb.Append(b.ToString("x2"));
+                return sb.ToString() == AdminPasswordHash;
+            }
+        }
+
+        void StartDemo()
+        {
+            if (loading) return;
+            loading = true;
+            SaveSystem.EnterDemo();
+            SaveSystem.EnterFullscreenIfWanted();
+            LoadingScreen.Show(LibrarySceneName);
         }
 
         /// <summary>"Open source on GitHub" plaque at the bottom right, with a gold glow and a moving shine.</summary>
