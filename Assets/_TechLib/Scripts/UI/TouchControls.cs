@@ -70,7 +70,7 @@ namespace TechLib
         const float ReferenceHeight = 1080f;
         const float StickRadius = 110f;
         const float MouseSwitchDelay = 0.5f;   // seconds; browsers send fake mouse events for touches
-        static readonly Vector2 StickRestPosition = new Vector2(230f, 200f);
+        static readonly Vector2 StickRestPosition = new Vector2(220f, 170f);
 
         /// <summary>LibraryGame sets this each frame: true while the player can walk and act.</summary>
         public bool Playing { get; set; }
@@ -136,7 +136,7 @@ namespace TechLib
             var zone = UIKit.MakePanel(canvas.transform, "Stick Area", new Color(0f, 0f, 0f, 0f));
             stickZone = zone.rectTransform;
             stickZone.anchorMin = Vector2.zero;
-            stickZone.anchorMax = new Vector2(0.42f, 0.58f);
+            stickZone.anchorMax = new Vector2(0.42f, 0.4f);   // the bottom of the left side: the tutorial card is above it
             stickZone.pivot = Vector2.zero;
             stickZone.offsetMin = stickZone.offsetMax = Vector2.zero;
 
@@ -261,6 +261,29 @@ namespace TechLib
             {
                 readButton.SetActive(HoldingBook);
                 putBackButton.SetActive(HoldingBook);
+                ReleaseLostPointers();
+            }
+        }
+
+        /// <summary>
+        /// A touch can end without a PointerUp event (a system gesture, the browser cancels the touch, a finger
+        /// leaves the screen edge). Then the stick would keep pushing in one direction. When no finger touches the
+        /// screen any more, let go of the stick and the look drag.
+        /// </summary>
+        void ReleaseLostPointers()
+        {
+            if (stickPointer == int.MinValue && lookPointer == int.MinValue) return;
+            bool anyDown = false;
+            var touch = Touchscreen.current;
+            if (touch != null)
+                foreach (var t in touch.touches)
+                    if (t.press.isPressed) { anyDown = true; break; }
+            var mouse = Mouse.current;
+            if (!anyDown && mouse != null && mouse.leftButton.isPressed) anyDown = true;
+            if (!anyDown || !Application.isFocused)
+            {
+                if (stickPointer != int.MinValue) ReleaseStick();
+                lookPointer = int.MinValue;
             }
         }
 

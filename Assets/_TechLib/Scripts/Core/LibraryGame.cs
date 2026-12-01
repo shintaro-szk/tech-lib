@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace TechLib
 {
-    public enum GameState { Arriving, Walking, Reading, Terminal, Journal, Shop, FollowUp, Explanation, Summary, Leaving, Paused }
+    public enum GameState { Arriving, Walking, Reading, Terminal, Journal, Shop, FollowUp, Explanation, Summary, Leaving, Paused, Welcome }
 
     /// <summary>
     /// Drives the Library scene: builds the world, spawns patrons and runs the service loop
@@ -29,6 +29,8 @@ namespace TechLib
         bool patronAtDesk;
         System.Random rng;
         readonly ScoreSystem score = new ScoreSystem();
+        Tutorial tutorial;
+        BookObject highlighted;
 #if UNITY_WEBGL && !UNITY_EDITOR
         const float LockReleaseGrace = 0.4f;   // seconds
         bool wasMouseLocked;
@@ -60,6 +62,17 @@ namespace TechLib
             ui = new GameObject("UI").AddComponent<LibraryUI>();
             ui.Build();
             ui.SetScore(Data, false);
+
+            tutorial = gameObject.AddComponent<Tutorial>();
+            tutorial.ui = ui;
+            tutorial.player = player.transform;
+            tutorial.world = world;
+            tutorial.patron = () => patron;
+            tutorial.current = () => Current;
+            tutorial.held = () => held;
+            tutorial.canWalk = () => state == GameState.Walking || state == GameState.Arriving || state == GameState.Leaving;
+            tutorial.patronAtDesk = () => patronAtDesk;
+            tutorial.phase = () => (int)phase;
         }
 
         void Start()
@@ -98,6 +111,63 @@ namespace TechLib
                 default:
                     StartCoroutine(PatronArrives(resuming));
                     break;
+            }
+
+            // new players: welcome pages, then the guided tutorial with the first patron
+            if (!d.tutorialDone)
+            {
+                if (phase == Phase.Request) ShowWelcome(false);
+                else tutorial.Begin();
+            }
+        }
+
+        // ---------- tutorial ----------
+
+        /// <summary>The welcome pages. fromPause: opened with Pause > How to Play.</summary>
+        void ShowWelcome(bool fromPause)
+        {
+            if (!fromPause)
+            {
+                stateBeforePause = state;
+                state = GameState.Welcome;
+                player.SetControl(false);
+            }
+            Tutorial.ShowWelcome(ui, () => EndWelcome(fromPause, true), () => EndWelcome(fromPause, false));
+        }
+
+        void EndWelcome(bool fromPause, bool startTutorial)
+        {
+            ui.CloseModal();
+            Time.timeScale = 1f;
+            if (fromPause) state = stateBeforePause;
+            else state = patronAtDesk ? GameState.Walking : GameState.Arriving;
+            player.SetControl(true);
+            if (startTutorial)
+            {
+                Data.tutorialDone = false;
+                tutorial.Begin();
+            }
+            else if (!tutorial.Running && !Data.tutorialDone)
+            {
+                Data.tutorialDone = true;
+                SaveSystem.Save();
+            }
+        }
+
+        /// <summary>Puts the player back at the start point behind the desk (Pause > Return to Desk, or after a fall).</summary>
+        void ReturnToDesk()
+        {
+            player.Teleport(world.playerStart, 0f);
+        }
+
+        /// <summary>Safety net: a player who gets outside the room (or falls) comes back to the desk.</summary>
+        void CheckOutOfBounds()
+        {
+            Vector3 p = player.transform.position;
+            if (p.y < -2f || Mathf.Abs(p.x) > 8.3f || Mathf.Abs(p.z) > 7.4f)
+            {
+                ReturnToDesk();
+                ui.Toast("You were brought back to the library.", 3f);
             }
         }
 
@@ -232,7 +302,7 @@ namespace TechLib
 
         void Update()
         {
-            UpdateTutorial();
+            CheckOutOfBounds();
 
             // serve timer: runs while the patron waits, pauses while reading, in menus or paused
             if (phase == Phase.Request && patronAtDesk && (state == GameState.Walking || state == GameState.Terminal))
@@ -291,6 +361,7 @@ namespace TechLib
             if (!canWalk)
             {
                 ui.SetPrompt("");
+                SetHighlighted(null);
                 return;
             }
 
@@ -304,11 +375,25 @@ namespace TechLib
             }
 
             Interactable target = Look();
-            ui.SetPrompt(CachedPrompt(target));
+            SetHighlighted(target != null && target.kind == InteractKind.Book ? target.GetComponent<BookObject>() : null);
+            // browser: the mouse is not locked yet (for example just after Resume): a click locks it again
+            if (!TouchInput.Active && !Browser.PointerLocked && Application.isFocused)
+                ui.SetPrompt("<b>Click to look around</b>");
+            else
+                ui.SetPrompt(CachedPrompt(target));
             if (Pressed(kb, Key.E, TouchAction.Use) && target != null) Interact(target);
         }
 
         /// <summary>True when the key was pressed this frame or the touch button was tapped.</summary>
+        void SetHighlighted(BookObject book)
+        {
+            if (book != null && !book.AtHome) book = null;
+            if (book == highlighted) return;
+            if (highlighted != null) highlighted.SetHighlight(false);
+            highlighted = book;
+            if (highlighted != null) highlighted.SetHighlight(true);
+        }
+
         static bool Pressed(Keyboard kb, Key key, TouchAction action)
         {
             bool keyPressed = kb != null && kb[key].wasPressedThisFrame;
@@ -390,7 +475,11 @@ namespace TechLib
                 case InteractKind.Desk:
                 case InteractKind.Patron:
                     if (!CanServe) return;
-                    if (held == null) ui.Toast("Find the right book on the shelves first.");
+                    if (held == null)
+                    {
+                        ui.Toast("Find the right book on the shelves first.");
+                        tutorial.Notify(Tutorial.Event.TalkedToPatron);
+                    }
                     else HandOver();
                     break;
             }
@@ -419,6 +508,7 @@ namespace TechLib
             if (held != null) ReturnHeld();   // swap books
             AudioManager.Play(Sfx.Pickup);
             Hold(book, false);
+            tutorial.Notify(Tutorial.Event.PickedUpBook);
             SaveProgress();
             OpenReader(book.Topic, true);
         }
@@ -468,6 +558,7 @@ namespace TechLib
 
         void OpenCatalog()
         {
+            tutorial.Notify(Tutorial.Event.OpenedCatalog);
             state = GameState.Terminal;
             player.SetControl(false);
             ui.ShowCatalog(TopicDatabase.Search, t =>
@@ -511,6 +602,7 @@ namespace TechLib
                 PutCurrentBookOnDesk(false);
                 phase = Phase.FollowUp;
                 SaveProgress();
+                tutorial.Notify(Tutorial.Event.HandedOver);
                 ui.HideRequest();
                 patron.SetBubble("Perfect!");
                 OpenFollowUp();
@@ -582,11 +674,7 @@ namespace TechLib
             patron.SetBubble("Thanks a lot!");
             ui.ShowSummary(string.IsNullOrEmpty(title) ? "Service Complete" : title, lines, () =>
             {
-                if (!Data.tutorialDone)
-                {
-                    Data.tutorialDone = true;
-                    ui.Toast("Tutorial complete. Visit the Library Shop board to spend your coins!", 4f);
-                }
+                tutorial.ServiceComplete();
                 StartCoroutine(NextPatron());
             });
         }
@@ -630,49 +718,6 @@ namespace TechLib
             return u.Name + (owned ? " updated." : " purchased!");
         }
 
-        // ---------- tutorial ----------
-
-        void UpdateTutorial()
-        {
-            if (Data.tutorialDone || state == GameState.Paused) { ui.SetTutorial(null); return; }
-            string text = null;
-            bool touch = TouchInput.Active;
-            switch (state)
-            {
-                case GameState.Arriving:
-                    text = touch
-                        ? "Welcome, librarian! A patron is walking to your desk.\n\nMove with the stick on the left. Swipe on the right to look around."
-                        : "Welcome, librarian! A patron is walking to your desk.\n\nMove with WASD and look around with the mouse.";
-                    break;
-                case GameState.Walking:
-                    if (held == null)
-                        text = touch
-                            ? "1. Read the request at the top of the screen.\n\n2. Walk to the shelves and look at a book. Tap USE to pick it up and read it.\n\nNot sure where to look? Look at the computer on your desk and tap USE to search."
-                            : "1. Read the request at the top of the screen.\n\n2. Walk to the shelves and look at a book. Press E to pick it up and read it.\n\nNot sure where to look? Use the computer on your desk (E) to search.";
-                    else if (phase == Phase.Request)
-                        text = touch
-                            ? "3. Does the book match the request?\n\nTap READ to read it again or PUT BACK to return it.\n\n4. Walk to the desk, look at the patron and tap USE to hand it over."
-                            : "3. Does the book match the request?\n\nPress R to read it again or Q to put it back.\n\n4. Walk to the desk and press E on the desk or patron to hand it over.";
-                    break;
-                case GameState.Reading:
-                    text = "Read the book carefully. The patron will ask about it!";
-                    break;
-                case GameState.Terminal:
-                    text = "Type a word from the request. The catalog tells you which shelf and row to check.";
-                    break;
-                case GameState.FollowUp:
-                    text = "5. Answer the patron's question using what you read. Wrong answers are fine, just try again.";
-                    break;
-                case GameState.Explanation:
-                    text = "6. Learn from the explanation, then press Continue.";
-                    break;
-                case GameState.Summary:
-                    text = "7. You earn points and coins for every patron. Right book first try, right answer first try and speed give bonuses, and perfect patrons build a streak.\n\nSpend coins at the Library Shop board behind your desk.";
-                    break;
-            }
-            ui.SetTutorial(text);
-        }
-
         // ---------- pause / leave / save ----------
 
         void Pause()
@@ -693,7 +738,12 @@ namespace TechLib
                 // progress was reset: restart the library from the first patron
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(MainMenuBootstrap.LibrarySceneName);
-            }), Leave);
+            }), () =>
+            {
+                ReturnToDesk();
+                Resume();
+                ui.Toast("You are back at your desk.", 2.5f);
+            }, () => ShowWelcome(true), Leave);
         }
 
         void Resume()

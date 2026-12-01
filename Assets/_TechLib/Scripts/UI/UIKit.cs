@@ -159,19 +159,41 @@ namespace TechLib
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = ReferenceResolution();
             scaler.matchWidthOrHeight = 0.5f;
+            go.AddComponent<UIScaleWatcher>();
             return canvas;
         }
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern float TechLib_CssShortSide();
+#endif
+
         /// <summary>
-        /// The UI is designed for 1920 x 1080. On a small physical screen (a phone) the UI uses a smaller
-        /// reference, so text and buttons are about 1.33 times larger. ModalFit keeps pop-ups on the screen.
+        /// The short side of the visible game area in CSS pixels (about 1/96 inch each), so the result does not
+        /// depend on the pixel density. On a phone in a browser with toolbars this is the real, smaller size.
         /// </summary>
-        static Vector2 ReferenceResolution()
+        public static float LogicalShortSide()
         {
-            const float SmallScreenInches = 4.5f;   // physical height of the short side
+#if UNITY_WEBGL && !UNITY_EDITOR
+            float css = TechLib_CssShortSide();
+            if (css > 0f) return css;
+#endif
+            float px = Mathf.Min(Screen.width, Screen.height);
             float dpi = Screen.dpi;
-            bool small = dpi > 0f ? Mathf.Min(Screen.width, Screen.height) / dpi < SmallScreenInches : Application.isMobilePlatform;
-            return small ? new Vector2(1440, 810) : new Vector2(1920, 1080);
+            return dpi > 0f ? px * 96f / dpi : px;
+        }
+
+        /// <summary>
+        /// The UI is designed for 1920 x 1080. On small screens (phones, small browser windows, a phone browser
+        /// with its toolbars showing) the UI uses a smaller reference, so text and buttons stay large enough to read.
+        /// ModalFit keeps pop-ups on the screen.
+        /// </summary>
+        public static Vector2 ReferenceResolution()
+        {
+            float shortSide = LogicalShortSide();
+            if (shortSide < 300f) return new Vector2(1280, 720);    // phone with the browser bars showing
+            if (shortSide < 560f) return new Vector2(1440, 810);    // phone in landscape
+            if (shortSide < 800f && (TouchInput.Active || Application.isMobilePlatform)) return new Vector2(1600, 900);   // small tablet
+            return new Vector2(1920, 1080);
         }
 
         static void EnsureEventSystem()
@@ -558,6 +580,30 @@ namespace TechLib
     /// Keeps a modal board fully on screen: the board grows to fit its content, then the holder is scaled
     /// down uniformly when the window is too small (never scaled up).
     /// </summary>
+    /// <summary>
+    /// Keeps a canvas's reference resolution right for the current screen size. On a phone the visible area
+    /// changes when the browser toolbars show or hide, or when the page goes fullscreen.
+    /// </summary>
+    public class UIScaleWatcher : MonoBehaviour
+    {
+        CanvasScaler scaler;
+        int lastW, lastH;
+        float nextCheck;
+
+        void Awake() { scaler = GetComponent<CanvasScaler>(); }
+
+        void Update()
+        {
+            if (scaler == null || Time.unscaledTime < nextCheck) return;
+            nextCheck = Time.unscaledTime + 0.5f;
+            if (Screen.width == lastW && Screen.height == lastH) return;
+            lastW = Screen.width;
+            lastH = Screen.height;
+            var r = UIKit.ReferenceResolution();
+            if (scaler.referenceResolution != r) scaler.referenceResolution = r;
+        }
+    }
+
     public class ModalFit : MonoBehaviour
     {
         const float MarginX = 80f;
@@ -629,23 +675,13 @@ namespace TechLib
 
             UIKit.AddSpacer(panel, 4f);
             Button fs = null;
-#if UNITY_WEBGL && !UNITY_EDITOR
-            // In a browser, show the real state. The browser enters fullscreen only after this click.
-            fs = UIKit.MakeButton(panel, "Fullscreen: " + (Screen.fullScreen ? "On" : "Off"), () =>
-            {
-                bool want = !Screen.fullScreen;
-                Screen.fullScreen = want;
-                data.fullscreen = want;
-                UIKit.SetLabel(fs, "Fullscreen: " + (want ? "On" : "Off"));
-            }, 60f, 28f);
-#else
+            // Windows: the window mode. Web: the whole page goes fullscreen (or back) at once after this click.
             fs = UIKit.MakeButton(panel, "Fullscreen: " + (data.fullscreen ? "On" : "Off"), () =>
             {
                 data.fullscreen = !data.fullscreen;
                 SaveSystem.ApplySettings();
                 UIKit.SetLabel(fs, "Fullscreen: " + (data.fullscreen ? "On" : "Off"));
             }, 60f, 28f);
-#endif
 
             Button px = null;
             px = UIKit.MakeButton(panel, PixelLabel(data.pixelSize), () =>

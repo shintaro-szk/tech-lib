@@ -26,6 +26,7 @@
 * Use coins to buy library upgrades. Collect badges. Go up through 6 librarian ranks.
 * The game saves your progress. When you start again, the game continues from the last patron.
 * The 3D view can have a pixel-art style. Use Settings to select Off, Soft, or Retro.
+* A guided tutorial helps new players with the first patron.
 * You can play with a keyboard and a mouse, or with a touch screen.
 * The game sets its render size to the screen and to the speed of the device, so it runs smoothly on large screens and on phones.
 
@@ -54,6 +55,32 @@ The default settings are:
 
 The defaults also apply one time to saves from an earlier version. After that, the game keeps your changes.
 
+Pixel style:
+
+* **Off**: a smooth image.
+* **Soft**: pixel art with about 540 lines. Each pixel has the same size on all screens.
+* **Retro**: large pixels, with about 300 lines.
+
+All styles use smoothed textures at a distance, so books and floors do not flicker when you move.
+
+## Tutorial
+
+New players see three welcome pages, then a guided tutorial with the first patron. The tutorial has 8 steps. A gold marker shows what to use next: the patron, the catalog computer, or the correct shelf sign. Each step ends when you do the action.
+
+* Select **Hide** to make the tutorial card small. Select **TUTORIAL** to show it again.
+* Select **Skip tutorial** to stop it.
+* To play the tutorial again, open the Pause menu and select **How to Play**.
+
+## Saved progress
+
+The game saves your progress automatically. The Windows app saves to a file. A web browser saves to the browser storage (IndexedDB) for the game's web address. The progress stays when you close the tab or restart the device.
+
+The browser does not keep the progress in these cases:
+
+* You use a private or incognito window.
+* You clear the browsing data or the site data for the game.
+* You use a different browser, a different device, or a different web address.
+
 ## Quick Start
 
 1. Install Unity Hub.
@@ -80,9 +107,13 @@ The scenes are in `Assets/Scenes`. The game uses two scenes: `MainMenu` and `Lib
 | Esc | Pause the game, or close a pop-up |
 | PAUSE button (top right) | Pause the game. Click it when the mouse pointer shows. |
 
+If you are stuck, or you fall out of the room, open the Pause menu and select **Return to Desk**. If you get out of the room, the game also brings you back automatically.
+
 To close the game, select **LEAVE** on the start screen. In a web browser, a page cannot close its tab. The game leaves fullscreen and tells you to close the tab.
 
-In a web browser, click the game to lock the mouse. Push Esc to unlock the mouse. The game then pauses.
+In a web browser, click the game to lock the mouse. Push Esc to unlock the mouse. The game then pauses. The mouse turns the view only when it is locked. When the screen shows "Click to look around", click the game.
+
+In a web browser, the game goes to fullscreen at your first click, tap, or key push, also on the loading screen. A browser does not allow fullscreen before that. Safari on iPhone does not have fullscreen for web pages.
 
 When Fullscreen is On, Esc does not stop fullscreen:
 
@@ -105,7 +136,9 @@ The game also works on phones, tablets, and touch screens. The touch controls sh
 | JOURNAL | Open the journal |
 | PAUSE | Pause the game |
 
-Hold a phone sideways (landscape). In portrait, the game shows a message to turn the device.
+Hold a phone sideways (landscape). In portrait, the game shows a message to turn the device. In fullscreen, the game keeps landscape on phones that allow it.
+
+The text and buttons are larger on small screens. They also adjust when the browser bars show or hide.
 
 ## Build
 

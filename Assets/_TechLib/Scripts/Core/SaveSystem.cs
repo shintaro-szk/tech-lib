@@ -170,10 +170,8 @@ namespace TechLib
         public static void ApplySettings()
         {
             AudioListener.volume = Data.volume;
-#if !UNITY_WEBGL || UNITY_EDITOR
-            // A browser allows fullscreen only after a click, so the web build changes it only from the Settings button.
-            Screen.fullScreenMode = Data.fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
-#endif
+            // Windows: sets the window mode. Web: the page enters fullscreen on the next tap or click (a browser rule).
+            Browser.WantFullscreen(Data.fullscreen);
             if (SettingsChanged != null) SettingsChanged();
         }
 
@@ -185,7 +183,7 @@ namespace TechLib
         public static void EnterFullscreenIfWanted()
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if (Data.fullscreen && !Screen.fullScreen) Screen.fullScreen = true;
+            if (Data.fullscreen) Browser.WantFullscreen(true);
 #endif
         }
     }

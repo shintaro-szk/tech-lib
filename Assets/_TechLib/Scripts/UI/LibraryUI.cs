@@ -22,6 +22,12 @@ namespace TechLib
         TextMeshProUGUI helpLine;
         GameObject pauseButton;
         bool touchLayout;
+        const float ScorePanelWidth = 360f;   // BuildScoreHud
+
+        TextMeshProUGUI tutorialHeader;
+        GameObject tutorialTab;
+        Action tutorialSkip;
+        bool tutorialCollapsed, tutorialOn;
 
         /// <summary>The keyboard-and-mouse PAUSE button shows only while the player walks, and not in touch mode.</summary>
         public void SetPauseButtonVisible(bool playing)
@@ -90,11 +96,13 @@ namespace TechLib
             crosshair.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
             // Request panel (top): parchment "Dialogue" box like the reference UI sheet
+            // stretched from the left edge to just before the score panel (top right), so the two never overlap
             var rp = UIKit.MakeParchment(hud.transform, "Request");
-            rp.rectTransform.anchorMin = rp.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            rp.rectTransform.anchorMin = new Vector2(0f, 1f);
+            rp.rectTransform.anchorMax = new Vector2(1f, 1f);
             rp.rectTransform.pivot = new Vector2(0.5f, 1f);
-            rp.rectTransform.anchoredPosition = new Vector2(0f, -40f);
-            rp.rectTransform.sizeDelta = new Vector2(1240f, 180f);
+            rp.rectTransform.offsetMin = new Vector2(24f, -220f);
+            rp.rectTransform.offsetMax = new Vector2(-(ScorePanelWidth + 48f), -40f);
             var vlg = rp.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.padding = new RectOffset(44, 90, 34, 22);
             vlg.spacing = 4f;
@@ -113,26 +121,41 @@ namespace TechLib
             requestPanel = rp.gameObject;
             requestPanel.SetActive(false);
 
-            // Tutorial panel (left): parchment "Hint" box
+            // Tutorial card (left, under the request): parchment box with the current step, Hide and Skip
             var tp = UIKit.MakeParchment(hud.transform, "Tutorial");
-            tp.rectTransform.anchorMin = tp.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-            tp.rectTransform.pivot = new Vector2(0f, 0.5f);
-            tp.rectTransform.anchoredPosition = new Vector2(24f, 40f);
-            tp.rectTransform.sizeDelta = new Vector2(450f, 340f);
+            tp.rectTransform.anchorMin = tp.rectTransform.anchorMax = new Vector2(0f, 1f);
+            tp.rectTransform.pivot = new Vector2(0f, 1f);
+            tp.rectTransform.anchoredPosition = new Vector2(24f, -250f);
+            tp.rectTransform.sizeDelta = new Vector2(520f, 200f);
             var tlg = tp.gameObject.AddComponent<VerticalLayoutGroup>();
-            tlg.padding = new RectOffset(32, 32, 40, 24);
+            tlg.padding = new RectOffset(30, 30, 40, 20);
             tlg.spacing = 8f;
             tlg.childControlWidth = tlg.childControlHeight = true;
             tlg.childForceExpandWidth = true;
             tlg.childForceExpandHeight = false;
-            FitHeightToText(tp, 200f);
-            UIKit.MakeTab(tp.transform, "Hint", 140f);
-            tutorialText = UIKit.MakeText(tp.transform, "", 25f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
-            var tl = UIKit.MakeIcon(tp.transform, PixelArt.Lantern, 4f);
-            tl.rectTransform.anchorMin = tl.rectTransform.anchorMax = new Vector2(1f, 1f);
-            tl.rectTransform.anchoredPosition = new Vector2(-36f, -8f);
+            FitHeightToText(tp, 120f);
+            tutorialHeader = UIKit.MakeTab(tp.transform, "Tutorial", 330f);
+            tutorialText = UIKit.MakeText(tp.transform, "", 26f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
+            var row = UIKit.MakeRect(tp.transform, "Buttons");
+            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 50f;
+            var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 12f;
+            hl.childControlWidth = hl.childControlHeight = true;
+            hl.childForceExpandWidth = true;
+            UIKit.MakeButton(row, "Hide", () => SetTutorialCollapsed(true), 50f, 24f);
+            UIKit.MakeButton(row, "Skip tutorial", () => { if (tutorialSkip != null) tutorialSkip(); }, 50f, 24f);
             tutorialPanel = tp.gameObject;
             tutorialPanel.SetActive(false);
+
+            // collapsed tutorial: a small tab that opens the card again
+            var tab = UIKit.MakeButton(hud.transform, "TUTORIAL  <size=75%>show</size>", () => SetTutorialCollapsed(false), 56f, 24f);
+            var tabRt = (RectTransform)tab.transform;
+            tabRt.anchorMin = tabRt.anchorMax = new Vector2(0f, 1f);
+            tabRt.pivot = new Vector2(0f, 1f);
+            tabRt.anchoredPosition = new Vector2(24f, -250f);
+            tabRt.sizeDelta = new Vector2(260f, 56f);
+            tutorialTab = tab.gameObject;
+            tutorialTab.SetActive(false);
 
             promptText = UIKit.MakeText(hud.transform, "", 32f, UIKit.TextColor);
             promptText.rectTransform.anchorMin = new Vector2(0.2f, 0.36f);
@@ -193,22 +216,58 @@ namespace TechLib
             // the notice bar moves up, above the JUMP and USE buttons
             var toast = (RectTransform)toastPanel.transform;
             toast.anchorMin = toast.anchorMax = new Vector2(0.5f, touch ? 0.36f : 0.2f);
-            var rt = (RectTransform)tutorialPanel.transform;
-            if (touch)
+            // touch: a smaller tutorial card, so it stays above the joystick area (the bottom 40 % of the left side)
+            ((RectTransform)tutorialPanel.transform).localScale = touch ? new Vector3(0.82f, 0.82f, 1f) : Vector3.one;
+        }
+
+        void LateUpdate()
+        {
+            // the tutorial card (or its tab) sits just under the request panel, whatever height the request has
+            if (!tutorialOn) return;
+            float top = 40f;
+            if (requestPanel.activeSelf) top += ((RectTransform)requestPanel.transform).rect.height + 12f;
+            var card = (RectTransform)tutorialPanel.transform;
+            if (Mathf.Abs(card.anchoredPosition.y + top) > 0.5f) card.anchoredPosition = new Vector2(24f, -top);
+            var tab = (RectTransform)tutorialTab.transform;
+            if (Mathf.Abs(tab.anchoredPosition.y + top) > 0.5f) tab.anchoredPosition = new Vector2(24f, -top);
+        }
+
+        /// <summary>Shows the tutorial card with the current step, or hides it (header null).</summary>
+        public void SetTutorialCard(string header, string body, Action onSkip)
+        {
+            tutorialOn = header != null;
+            tutorialSkip = onSkip;
+            if (!tutorialOn)
             {
-                // smaller, and in the top left below the Dialogue panel, so it covers less of the joystick area
-                rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-                rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2(20f, -236f);
-                rt.localScale = new Vector3(0.8f, 0.8f, 1f);
+                tutorialPanel.SetActive(false);
+                tutorialTab.SetActive(false);
+                tutorialCollapsed = false;
+                return;
             }
-            else
-            {
-                rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
-                rt.pivot = new Vector2(0f, 0.5f);
-                rt.anchoredPosition = new Vector2(24f, 40f);
-                rt.localScale = Vector3.one;
-            }
+            tutorialHeader.text = header;
+            if (tutorialText.text != body) { tutorialText.text = body; Typewriter.Play(tutorialText, 90f); }
+            if (tutorialCollapsed) tutorialCollapsed = false;   // a new step opens the card again
+            tutorialPanel.SetActive(true);
+            tutorialTab.SetActive(false);
+        }
+
+        void SetTutorialCollapsed(bool collapsed)
+        {
+            tutorialCollapsed = collapsed;
+            if (!tutorialOn) return;
+            tutorialPanel.SetActive(!collapsed);
+            tutorialTab.SetActive(collapsed);
+        }
+
+        /// <summary>One page of the welcome pages before the tutorial.</summary>
+        public void ShowWelcomePage(string title, string body, string pageLabel, string primaryLabel, Action onPrimary, string secondaryLabel, Action onSecondary)
+        {
+            var p = Modal.Open(title, 1100f, 640f);
+            var t = UIKit.MakeText(p, body, 30f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
+            t.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            UIKit.MakeText(p, pageLabel, 24f, UIKit.MutedColor);
+            UIKit.MakeButton(p, primaryLabel, onPrimary, 72f, 32f);
+            UIKit.MakeButton(p, secondaryLabel, onSecondary, 56f, 26f);
         }
 
         /// <summary>The parchment grows (or shrinks, down to minHeight) to fit its text, so text never spills out.</summary>
@@ -243,13 +302,6 @@ namespace TechLib
         {
             string keys = TouchInput.Active ? "Tap READ or PUT BACK" : "R read  |  Q put back";
             holdingText.text = topic == null ? "" : "Holding: " + topic.Title + "\n<size=75%><color=#c9a66a>" + keys + "</color></size>";
-        }
-
-        public void SetTutorial(string text)
-        {
-            bool on = !string.IsNullOrEmpty(text);
-            if (tutorialPanel.activeSelf != on) tutorialPanel.SetActive(on);
-            if (on && tutorialText.text != text) tutorialText.text = text;
         }
 
         public void SetHudVisible(bool visible)
@@ -336,14 +388,16 @@ namespace TechLib
             UIKit.MakeButton(p, "Continue", onContinue, 70f, 32f);
         }
 
-        public void ShowPause(Action onResume, Action onJournal, Action onShop, Action onSettings, Action onLeave)
+        public void ShowPause(Action onResume, Action onJournal, Action onShop, Action onSettings, Action onReturnToDesk, Action onHowToPlay, Action onLeave)
         {
-            var p = Modal.Open("Paused", 640f, 690f);
-            UIKit.MakeButton(p, "Resume", onResume, 70f, 32f);
-            UIKit.MakeButton(p, "Journal", onJournal, 70f, 32f);
-            UIKit.MakeButton(p, "Library Shop", onShop, 70f, 32f);
-            UIKit.MakeButton(p, "Settings", onSettings, 70f, 32f);
-            UIKit.MakeButton(p, "Leave Library", onLeave, 70f, 32f);
+            var p = Modal.Open("Paused", 640f, 880f);
+            UIKit.MakeButton(p, "Resume", onResume, 64f, 30f);
+            UIKit.MakeButton(p, "Journal", onJournal, 64f, 30f);
+            UIKit.MakeButton(p, "Library Shop", onShop, 64f, 30f);
+            UIKit.MakeButton(p, "Settings", onSettings, 64f, 30f);
+            UIKit.MakeButton(p, "How to Play", onHowToPlay, 64f, 30f);
+            UIKit.MakeButton(p, "Return to Desk  <size=70%>(if you are stuck)</size>", onReturnToDesk, 64f, 30f);
+            UIKit.MakeButton(p, "Leave Library", onLeave, 64f, 30f);
         }
 
         /// <summary>Catalog terminal: keyword search that answers with a shelf location.</summary>

@@ -39,6 +39,7 @@ namespace TechLib
                 var cam = camGo.GetComponent<Camera>();
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = new Color(0.12f, 0.07f, 0.03f);
+                cam.allowMSAA = false;   // the menu draws only UI
             }
 
             canvas = UIKit.MakeCanvas("MenuCanvas", 0);
@@ -81,8 +82,12 @@ namespace TechLib
             bottom.rectTransform.anchorMax = new Vector2(1f, 0.14f);
             bottom.rectTransform.offsetMin = bottom.rectTransform.offsetMax = Vector2.zero;
 
+            // the title and the buttons scale down together on short screens (a phone with large UI text)
+            var fit = UIKit.MakeRect(canvas.transform, "Menu Fit");
+            fit.gameObject.AddComponent<MenuFit>();
+
             // carved wooden title sign with ivy and lanterns
-            var sign = UIKit.MakeWood(canvas.transform, "Title Sign");
+            var sign = UIKit.MakeWood(fit, "Title Sign");
             UIKit.Skin(sign, PixelArt.WoodFrame(0), 6f);
             sign.rectTransform.anchorMin = sign.rectTransform.anchorMax = new Vector2(0.5f, 0.76f);
             sign.rectTransform.sizeDelta = new Vector2(1240f, 280f);
@@ -111,7 +116,7 @@ namespace TechLib
             ivy2.rectTransform.localScale = new Vector3(-1f, -1f, 1f);
 
             // buttons (decorated like the reference sheet: book stack, lantern, ivy)
-            var col = UIKit.MakeRect(canvas.transform, "Buttons");
+            var col = UIKit.MakeRect(fit, "Buttons");
             col.anchorMin = col.anchorMax = new Vector2(0.5f, 0.355f);
             col.sizeDelta = new Vector2(600f, 340f);   // four 76 px buttons: fits between the title and the status line on a phone too
             var vlg = col.gameObject.AddComponent<VerticalLayoutGroup>();
@@ -179,12 +184,12 @@ namespace TechLib
 #if UNITY_EDITOR
             Debug.Log("TechLib: LEAVE closes the game in a build.");
 #elif UNITY_WEBGL
-            // a web page cannot close its own browser tab
-            Screen.fullScreen = false;
+            // a web page cannot close its own browser tab: leave fullscreen (only for now) and say so
+            Browser.WantFullscreen(false, false);
             var p = modal.Open("Thanks for playing!", 760f, 400f);
             var body = UIKit.MakeText(p, "Your progress is saved. You can close this tab now.", 30f, UIKit.TextColor);
             body.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-            UIKit.MakeButton(p, "Back", modal.Close);
+            UIKit.MakeButton(p, "Back", () => { modal.Close(); SaveSystem.ApplySettings(); });
 #else
             Application.Quit();
 #endif
@@ -207,6 +212,29 @@ namespace TechLib
                 26f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
             UIKit.Stretch(body.rectTransform, 36f);
             UIKit.MakeButton(p, "Back", modal.Close);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the title sign and the buttons on a short screen: below a design area of 1500 x 860 UI units,
+    /// the whole group scales down uniformly. On larger screens it fills the canvas as before.
+    /// </summary>
+    public class MenuFit : MonoBehaviour
+    {
+        const float DesignW = 1500f, DesignH = 860f;
+        RectTransform rt, canvasRect;
+
+        void LateUpdate()
+        {
+            if (rt == null) rt = (RectTransform)transform;
+            if (canvasRect == null) canvasRect = (RectTransform)GetComponentInParent<Canvas>().rootCanvas.transform;
+            Vector2 c = canvasRect.rect.size;
+            float s = Mathf.Min(1f, c.x / DesignW, c.y / DesignH);
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(c.x / s, c.y / s);
+            rt.localScale = new Vector3(s, s, 1f);
         }
     }
 }
