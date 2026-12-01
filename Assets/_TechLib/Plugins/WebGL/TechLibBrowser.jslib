@@ -39,6 +39,9 @@ mergeInto(LibraryManager.library, {
   TechLib_IsPointerLocked: function () { return document.pointerLockElement ? 1 : 0; },
 
   // The game wants the mouse locked. The next mouse press on the game canvas asks the browser for the lock.
+  // want 0 (a pop-up or the Pause menu is open) also releases the lock at once, so the cursor shows.
+  // In fullscreen the Keyboard Lock (index.html) sends Esc to the game, and then the browser itself
+  // does not release the mouse, so the game must do it.
   TechLib_SetWantPointerLock: function (want) {
     var s = window.techLibLock;
     if (!s) {
@@ -53,6 +56,34 @@ mergeInto(LibraryManager.library, {
       });
     }
     s.want = want;
+    if (!want && document.pointerLockElement && document.exitPointerLock) {
+      try { document.exitPointerLock(); } catch (err) {}
+    }
+  },
+
+  // ---------- links ----------
+
+  // Opens a web address in a new tab. If a pop-up blocker stops it, the address opens on the next
+  // click, tap or key press (a real user action, which the browser always allows).
+  TechLib_OpenLink: function (urlPtr) {
+    var url = UTF8ToString(urlPtr);
+    var open = function (u) {
+      var w = null;
+      try { w = window.open(u, "_blank"); } catch (e) {}
+      if (w) { try { w.opener = null; } catch (e) {} }   // the new tab cannot reach back into the game
+      return !!w;
+    };
+    if (open(url)) return;
+    // blocked: keep it for 10 seconds and open it on the next real user action
+    window.techLibLinkPending = { url: url, until: Date.now() + 10000 };
+    if (window.techLibLinkWatch) return;
+    window.techLibLinkWatch = true;
+    var handler = function () {
+      var p = window.techLibLinkPending;
+      window.techLibLinkPending = null;
+      if (p && Date.now() < p.until) open(p.url);
+    };
+    ["pointerup", "touchend", "keyup"].forEach(function (t) { document.addEventListener(t, handler, true); });
   },
 
   // ---------- page size ----------

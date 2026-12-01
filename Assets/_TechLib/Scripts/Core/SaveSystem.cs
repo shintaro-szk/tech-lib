@@ -48,9 +48,9 @@ namespace TechLib
         public List<string> summaryLines = new List<string>();
 
         // settings
-        public float volume = 0.8f;       // master
-        public float musicVolume = 0.5f;
-        public float sfxVolume = 0.8f;
+        public float volume = 1f;         // master
+        public float musicVolume = 1f;
+        public float sfxVolume = 1f;
         public float sensitivity = SaveSystem.DefaultSensitivity;
         public bool fullscreen = true;
         public int pixelSize = 1;          // screen pixels per rendered pixel: 1 off, 2 soft, 3 retro
@@ -63,7 +63,7 @@ namespace TechLib
         public const float MinSensitivity = 0.05f, MaxSensitivity = 0.4f;
         public const float DefaultSensitivity = MinSensitivity + 0.2f * (MaxSensitivity - MinSensitivity);   // 0.12
         /// <summary>Increase this to give every save a new set of default settings once.</summary>
-        public const int SettingsVersion = 1;
+        public const int SettingsVersion = 2;
 
         static SaveData data;
         static string FilePath { get { return Path.Combine(Application.persistentDataPath, "techlib_save.json"); } }
@@ -130,9 +130,19 @@ namespace TechLib
             if (data.settingsVersion < SettingsVersion)
             {
                 // one time for each save: the new default settings
-                data.fullscreen = true;
-                data.pixelSize = 1;
-                data.sensitivity = DefaultSensitivity;
+                if (data.settingsVersion < 1)
+                {
+                    data.fullscreen = true;
+                    data.pixelSize = 1;
+                    data.sensitivity = DefaultSensitivity;
+                }
+                if (data.settingsVersion < 2)
+                {
+                    // version 2: master, music and sound effects start at 100 %
+                    data.volume = 1f;
+                    data.musicVolume = 1f;
+                    data.sfxVolume = 1f;
+                }
                 data.settingsVersion = SettingsVersion;
                 Save();
             }

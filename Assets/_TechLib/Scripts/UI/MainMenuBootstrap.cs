@@ -20,6 +20,14 @@ namespace TechLib
         RectTransform backgroundArt;
         bool loading;
 
+        // start screen effects (each on its own canvas, so the menu itself does not rebuild every frame)
+        RectTransform titleSign, titleGlow, shine;
+        Image titleGlowImg, badgeGlowImg;
+        RectTransform[] dust;
+        Image[] dustImg;
+        Vector4[] dustSeed;   // x position, phase, rise speed, sway
+        const int DustCount = 26;
+
         void Start()
         {
             Time.timeScale = 1f;
@@ -81,13 +89,26 @@ namespace TechLib
             bottom.rectTransform.anchorMin = Vector2.zero;
             bottom.rectTransform.anchorMax = new Vector2(1f, 0.14f);
             bottom.rectTransform.offsetMin = bottom.rectTransform.offsetMax = Vector2.zero;
+            BuildDust();
 
             // the title and the buttons scale down together on short screens (a phone with large UI text)
             var fit = UIKit.MakeRect(canvas.transform, "Menu Fit");
             fit.gameObject.AddComponent<MenuFit>();
 
+            // soft gold glow behind the title sign (pulses slowly)
+            titleGlowImg = UIKit.MakePanel(fit, "Title Glow", PixelArt.Glow);
+            titleGlowImg.sprite = SoftGlow();
+            titleGlowImg.raycastTarget = false;
+            titleGlowImg.gameObject.AddComponent<Canvas>();
+            titleGlow = titleGlowImg.rectTransform;
+            titleGlow.anchorMin = titleGlow.anchorMax = new Vector2(0.5f, 0.76f);
+            titleGlow.sizeDelta = new Vector2(1640f, 560f);
+
             // carved wooden title sign with ivy and lanterns
             var sign = UIKit.MakeWood(fit, "Title Sign");
+            sign.raycastTarget = false;
+            sign.gameObject.AddComponent<Canvas>();   // the slow bob moves only this canvas
+            titleSign = sign.rectTransform;
             UIKit.Skin(sign, PixelArt.WoodFrame(0), 6f);
             sign.rectTransform.anchorMin = sign.rectTransform.anchorMax = new Vector2(0.5f, 0.76f);
             sign.rectTransform.sizeDelta = new Vector2(1240f, 280f);
@@ -131,6 +152,8 @@ namespace TechLib
             UIKit.MakeButton(col, "ABOUT", OnAbout, 76f, 38f, true);
             UIKit.MakeButton(col, "LEAVE", OnLeave, 76f, 38f, true);
 
+            BuildGitHubBadge(fit);
+
             string status = d.hasProgress
                 ? Ranks.For(d.totalScore).Title + "   |   " + d.totalScore.ToString("N0") + " points   |   " + d.coins + " coins   |   Topics learned " + d.learnedIds.Count + " / " + TopicDatabase.All.Count + "   |   Start continues where you left off"
                 : "A new librarian! Press Start to meet your first patron.";
@@ -142,6 +165,99 @@ namespace TechLib
             canvas.gameObject.AddComponent<UIAppear>().duration = 0.6f;
         }
 
+        /// <summary>Golden dust specks that rise slowly over the background art.</summary>
+        void BuildDust()
+        {
+            var holder = UIKit.MakeRect(canvas.transform, "Dust");
+            UIKit.Stretch(holder);
+            holder.gameObject.AddComponent<Canvas>();
+            dust = new RectTransform[DustCount];
+            dustImg = new Image[DustCount];
+            dustSeed = new Vector4[DustCount];
+            var rnd = new System.Random(7);
+            for (int i = 0; i < DustCount; i++)
+            {
+                var img = UIKit.MakePanel(holder, "Speck", i % 3 == 0 ? PixelArt.Cream : PixelArt.Glow);
+                img.raycastTarget = false;
+                float size = 4f + (float)rnd.NextDouble() * 6f;
+                img.rectTransform.sizeDelta = new Vector2(size, size);
+                if (i % 4 == 0) img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);   // a few small diamonds
+                dust[i] = img.rectTransform;
+                dustImg[i] = img;
+                dustSeed[i] = new Vector4((float)rnd.NextDouble(), (float)rnd.NextDouble(),
+                    0.025f + (float)rnd.NextDouble() * 0.035f, 0.006f + (float)rnd.NextDouble() * 0.018f);
+            }
+        }
+
+        /// <summary>"Open source on GitHub" plaque at the bottom right, with a gold glow and a moving shine.</summary>
+        void BuildGitHubBadge(RectTransform fit)
+        {
+            var root = UIKit.MakeRect(fit, "GitHub");
+            root.anchorMin = root.anchorMax = new Vector2(1f, 0.12f);
+            root.pivot = new Vector2(1f, 0f);
+            root.anchoredPosition = new Vector2(-44f, 0f);
+            root.sizeDelta = new Vector2(500f, 104f);
+
+            badgeGlowImg = UIKit.MakePanel(root, "Glow", PixelArt.Gold);
+            badgeGlowImg.sprite = SoftGlow();
+            badgeGlowImg.raycastTarget = false;
+            badgeGlowImg.gameObject.AddComponent<Canvas>();
+            UIKit.Stretch(badgeGlowImg.rectTransform, -46f);
+
+            var btn = UIKit.MakeButton(root, "GitHub", () => Browser.OpenLink(Browser.RepoUrl), 104f, 30f);
+            var brt = (RectTransform)btn.transform;
+            UIKit.Stretch(brt);
+            var label = btn.GetComponentInChildren<TextMeshProUGUI>();
+            label.text = "<b>OPEN SOURCE ON GITHUB</b>\n<size=66%><color=#C9A66A>github.com/shintaro-szk/tech-lib</color></size>";
+            label.color = UIKit.AccentColor;
+            label.lineSpacing = -8f;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 18f;
+            label.fontSizeMax = 30f;
+            label.margin = new Vector4(96f, 0f, 14f, 0f);
+            var icon = UIKit.MakeIcon(brt, PixelArt.OpenBook, 4f);
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            icon.rectTransform.anchoredPosition = new Vector2(54f, 0f);
+
+            // a light shine that sweeps across the plaque every few seconds
+            var mask = UIKit.MakeRect(brt, "Shine Mask");
+            UIKit.Stretch(mask, 8f);
+            mask.gameObject.AddComponent<RectMask2D>();
+            mask.gameObject.AddComponent<Canvas>();
+            mask.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            var bar = UIKit.MakePanel(mask, "Shine", new Color(1f, 0.95f, 0.75f, 0.28f));
+            bar.raycastTarget = false;
+            shine = bar.rectTransform;
+            shine.anchorMin = shine.anchorMax = new Vector2(0f, 0.5f);
+            shine.sizeDelta = new Vector2(46f, 220f);
+            shine.localRotation = Quaternion.Euler(0f, 0f, -22f);
+            shine.anchoredPosition = new Vector2(-200f, 0f);
+        }
+
+        static Sprite softGlow;
+
+        /// <summary>A soft round glow (white centre fading to clear edges), made once.</summary>
+        static Sprite SoftGlow()
+        {
+            if (softGlow != null) return softGlow;
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                    float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                    a = a * a * (3f - 2f * a);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            softGlow = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            return softGlow;
+        }
+
         void Update()
         {
             if (backgroundArt == null) return;
@@ -149,6 +265,36 @@ namespace TechLib
             float t = Time.unscaledTime;
             backgroundArt.localScale = Vector3.one * (1.08f + Mathf.Sin(t * 0.05f) * 0.03f);
             backgroundArt.anchoredPosition = new Vector2(Mathf.Sin(t * 0.04f) * 40f, Mathf.Cos(t * 0.03f) * 18f);
+
+            // title: a slow bob and a pulsing glow
+            float bob = Mathf.Sin(t * 0.9f) * 6f;
+            if (titleSign != null) titleSign.anchoredPosition = new Vector2(0f, bob);
+            if (titleGlow != null) titleGlow.anchoredPosition = new Vector2(0f, bob);
+            if (titleGlowImg != null) titleGlowImg.color = new Color(PixelArt.Glow.r, PixelArt.Glow.g, PixelArt.Glow.b, 0.26f + 0.12f * Mathf.Sin(t * 1.6f));
+
+            // GitHub plaque: a gentle glow pulse and a shine every 4 seconds
+            if (badgeGlowImg != null) badgeGlowImg.color = new Color(PixelArt.Gold.r, PixelArt.Gold.g, PixelArt.Gold.b, 0.3f + 0.2f * Mathf.Sin(t * 2.2f));
+            if (shine != null)
+            {
+                float k = Mathf.Repeat(t, 4f) / 0.9f;   // the sweep takes 0.9 s, then waits
+                shine.anchoredPosition = new Vector2(Mathf.Lerp(-80f, 580f, Mathf.Clamp01(k)), 0f);
+            }
+
+            // golden dust
+            if (dust != null)
+            {
+                for (int i = 0; i < DustCount; i++)
+                {
+                    Vector4 sd = dustSeed[i];
+                    float y = Mathf.Repeat(sd.y + t * sd.z, 1f);
+                    float x = sd.x + Mathf.Sin(t * 0.5f + sd.y * 6.28f) * sd.w;
+                    Vector2 a = new Vector2(x, y * 1.1f - 0.05f);
+                    dust[i].anchorMin = dust[i].anchorMax = a;
+                    Color c = dustImg[i].color;
+                    c.a = Mathf.Sin(y * Mathf.PI) * (0.35f + 0.35f * Mathf.Sin(t * 2f + i));
+                    dustImg[i].color = c;
+                }
+            }
         }
 
         void OnStart()
@@ -206,11 +352,13 @@ namespace TechLib
                 "Browse the shelves, read the right book, hand it over, answer the patron's question and read the short explanation that follows.\n\n" +
                 "Earn points and coins for every patron: bonuses for the right book and answer on the first try, for speed and for perfect streaks. Mistakes never cost points. " +
                 "Spend coins on library upgrades, collect badges and climb the ranks from Intern to IT Sage.\n\n" +
-                "<b>Controls:</b> WASD move | Mouse look | Space jump | E pick up / interact | R read | Q put back | J journal | Esc or PAUSE button pause\n" +
+                "<b>Controls:</b> WASD move | Mouse look | Space jump | E pick up / interact | R read | Q put back | J journal | 1 tutorial card | 2 skip tutorial | Esc or P pause\n" +
                 "<b>Touch:</b> left stick move | swipe right side to look | USE, JUMP, READ, PUT BACK, JOURNAL and PAUSE buttons\n\n" +
+                "<b>Source code:</b> github.com/shintaro-szk/tech-lib (MIT License)\n" +
                 "<size=80%>Font: Pixelify Sans (SIL Open Font License).</size>",
                 26f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
             UIKit.Stretch(body.rectTransform, 36f);
+            UIKit.MakeButton(p, "View on GitHub", () => Browser.OpenLink(Browser.RepoUrl));
             UIKit.MakeButton(p, "Back", modal.Close);
         }
     }

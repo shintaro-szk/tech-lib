@@ -12,7 +12,21 @@ namespace TechLib
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern int TechLib_IsPointerLocked();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void TechLib_SetWantPointerLock(int want);
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void TechLib_SetWantFullscreen(int want, int persist);
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void TechLib_OpenLink(string url);
 #endif
+
+        /// <summary>The game's source code on GitHub.</summary>
+        public const string RepoUrl = "https://github.com/shintaro-szk/tech-lib";
+
+        /// <summary>Opens a web address: a new browser tab on the web, the default browser in the Windows app.</summary>
+        public static void OpenLink(string url)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            TechLib_OpenLink(url);
+#else
+            Application.OpenURL(url);
+#endif
+        }
 
         /// <summary>True while the mouse is really locked to the game (only then may the mouse turn the view).</summary>
         public static bool PointerLocked

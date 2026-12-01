@@ -225,7 +225,7 @@ namespace TechLib
                 "<b>1.</b> Read the patron's request at the top of the screen.\n<b>2.</b> Find the book on the shelves. The catalog computer on your desk tells you where it is.\n<b>3.</b> Read the book, and give it to the patron.\n<b>4.</b> Answer the patron's question, and read the short explanation.\n\nYou earn points and coins. Mistakes do not remove points.",
                 touch
                     ? "<b>Stick (left side)</b>: walk\n<b>Swipe (right side)</b>: look around\n<b>USE</b>: pick up a book, talk, give a book, use the computer\n<b>READ</b> / <b>PUT BACK</b>: the book you hold\n<b>JOURNAL</b>: topics you learned\n<b>PAUSE</b>: menu, settings, Return to Desk"
-                    : "<b>W A S D</b>: walk     <b>Mouse</b>: look     <b>Space</b>: jump\n<b>E</b>: pick up a book, talk, give a book, use the computer\n<b>R</b> / <b>Q</b>: read or put back the book you hold\n<b>J</b>: journal     <b>Esc</b> or <b>PAUSE</b>: menu, settings, Return to Desk\n\nIn a browser, click the game to look around with the mouse."
+                    : "<b>W A S D</b>: walk     <b>Mouse</b>: look     <b>Space</b>: jump\n<b>E</b>: pick up a book, talk, give a book, use the computer\n<b>R</b> / <b>Q</b>: read or put back the book you hold\n<b>J</b>: journal     <b>Esc</b> or <b>P</b>: menu, settings, Return to Desk\n<b>1</b>: hide or show the tutorial card     <b>2</b>: skip the tutorial\n\nIn a browser, click the game to look around with the mouse."
             };
             ShowPage(ui, titles, pages, 0, onStart, onSkip);
         }

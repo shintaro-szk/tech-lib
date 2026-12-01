@@ -337,7 +337,9 @@ namespace TechLib
             const bool escIsLockRelease = false;
 #endif
 
-            if (Pressed(kb, Key.Escape, TouchAction.Pause) && !(state == GameState.Paused && escIsLockRelease))
+            // P also pauses and resumes (only while walking or paused: in the catalog, P is a letter to type)
+            bool pauseKey = kb != null && kb.pKey.wasPressedThisFrame && Application.isFocused && (canWalk || state == GameState.Paused);
+            if ((Pressed(kb, Key.Escape, TouchAction.Pause) || pauseKey) && !(state == GameState.Paused && escIsLockRelease))
             {
                 switch (state)
                 {
@@ -366,6 +368,13 @@ namespace TechLib
             }
 
             if (Pressed(kb, Key.J, TouchAction.Journal)) { OpenJournal(); return; }
+            // While walking, the mouse is locked and cannot click the HUD buttons: number keys do it.
+            // 1 hides or shows the tutorial card, 2 skips the tutorial (Pause > How to Play replays it).
+            if (kb != null && Application.isFocused && ui.TutorialVisible)
+            {
+                if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) ui.ToggleTutorialCollapsed();
+                else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) { ui.SkipTutorial(); return; }
+            }
             if (Pressed(kb, Key.R, TouchAction.Read) && held != null) { OpenHeldBook(); return; }
             if (Pressed(kb, Key.Q, TouchAction.PutBack) && held != null)
             {

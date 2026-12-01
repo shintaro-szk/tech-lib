@@ -52,6 +52,7 @@ The default settings are:
 | Fullscreen | On |
 | Pixel style | Off |
 | Look sensitivity | 20% |
+| Master volume, music, sound effects | 100% |
 
 The defaults also apply one time to saves from an earlier version. After that, the game keeps your changes.
 
@@ -67,8 +68,8 @@ All styles use smoothed textures at a distance, so books and floors do not flick
 
 New players see three welcome pages, then a guided tutorial with the first patron. The tutorial has 8 steps. A gold marker shows what to use next: the patron, the catalog computer, or the correct shelf sign. Each step ends when you do the action.
 
-* Select **Hide** to make the tutorial card small. Select **TUTORIAL** to show it again.
-* Select **Skip tutorial** to stop it.
+* Select **Hide** (key 1) to make the tutorial card small. Select **TUTORIAL** (key 1) to show it again.
+* Select **Skip tutorial** (key 2) to stop it.
 * To play the tutorial again, open the Pause menu and select **How to Play**.
 
 ## Saved progress
@@ -104,8 +105,12 @@ The scenes are in `Assets/Scenes`. The game uses two scenes: `MainMenu` and `Lib
 | R | Read the book that you hold |
 | Q | Put the book back |
 | J | Open the journal |
-| Esc | Pause the game, or close a pop-up |
+| Esc or P | Pause the game, or close a pop-up (P only pauses and resumes) |
+| 1 | Hide or show the tutorial card |
+| 2 | Skip the tutorial |
 | PAUSE button (top right) | Pause the game. Click it when the mouse pointer shows. |
+
+While you walk, the mouse is locked to the game and the pointer does not show. Use the keys above for the buttons on the screen. When a menu or a pop-up opens, the game unlocks the mouse and the pointer shows, also in fullscreen.
 
 If you are stuck, or you fall out of the room, open the Pause menu and select **Return to Desk**. If you get out of the room, the game also brings you back automatically.
 
@@ -118,7 +123,7 @@ In a web browser, the game goes to fullscreen at your first click, tap, or key p
 When Fullscreen is On, Esc does not stop fullscreen:
 
 * Windows app: Esc only pauses the game.
-* Chrome and Edge: one push of Esc pauses the game, and the page stays fullscreen. To leave fullscreen, hold Esc for 2 seconds, or set Fullscreen to Off.
+* Chrome and Edge: one push of Esc pauses the game and shows the mouse pointer. The page stays fullscreen. To leave fullscreen, hold Esc for 2 seconds, or set Fullscreen to Off.
 * Firefox and Safari: the browser always leaves fullscreen when you push Esc. The game goes back to fullscreen when you click Resume or START.
 
 ### Touch screens
@@ -188,6 +193,10 @@ To update the web version, make a new web build into `webgl`. Commit and push th
 | `Assets/Scenes` | The scenes `MainMenu` and `Library` |
 
 The game makes the library, the patrons, the textures, and the sounds in code when it starts.
+
+## Source code
+
+The source code is on GitHub: <https://github.com/shintaro-szk/tech-lib>. The start screen, the About page, and the Pause menu have a link to it.
 
 ## Credits
 

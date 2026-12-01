@@ -28,6 +28,25 @@ namespace TechLib
         GameObject tutorialTab;
         Action tutorialSkip;
         bool tutorialCollapsed, tutorialOn;
+        // button labels with the keyboard keys (the mouse is locked while walking, see LibraryGame.Update)
+        TextMeshProUGUI hideLabel, skipLabel, tabLabel, pauseLabel;
+        const string HideKeys = "Hide  <size=75%>[1]</size>", SkipKeys = "Skip tutorial  <size=75%>[2]</size>";
+        const string TabKeys = "TUTORIAL  <size=75%>show [1]</size>", PauseKeys = "PAUSE  <size=70%>Esc / P</size>";
+
+        /// <summary>True while the tutorial runs (its card or the collapsed tab shows).</summary>
+        public bool TutorialVisible { get { return tutorialOn; } }
+
+        /// <summary>Key 1: hides the tutorial card, or opens it again.</summary>
+        public void ToggleTutorialCollapsed()
+        {
+            if (tutorialOn) SetTutorialCollapsed(!tutorialCollapsed);
+        }
+
+        /// <summary>Key 2: the same as the "Skip tutorial" button.</summary>
+        public void SkipTutorial()
+        {
+            if (tutorialOn && tutorialSkip != null) tutorialSkip();
+        }
 
         /// <summary>The keyboard-and-mouse PAUSE button shows only while the player walks, and not in touch mode.</summary>
         public void SetPauseButtonVisible(bool playing)
@@ -142,18 +161,19 @@ namespace TechLib
             hl.spacing = 12f;
             hl.childControlWidth = hl.childControlHeight = true;
             hl.childForceExpandWidth = true;
-            UIKit.MakeButton(row, "Hide", () => SetTutorialCollapsed(true), 50f, 24f);
-            UIKit.MakeButton(row, "Skip tutorial", () => { if (tutorialSkip != null) tutorialSkip(); }, 50f, 24f);
+            hideLabel = UIKit.MakeButton(row, HideKeys, () => SetTutorialCollapsed(true), 50f, 24f).GetComponentInChildren<TextMeshProUGUI>();
+            skipLabel = UIKit.MakeButton(row, SkipKeys, SkipTutorial, 50f, 24f).GetComponentInChildren<TextMeshProUGUI>();
             tutorialPanel = tp.gameObject;
             tutorialPanel.SetActive(false);
 
             // collapsed tutorial: a small tab that opens the card again
-            var tab = UIKit.MakeButton(hud.transform, "TUTORIAL  <size=75%>show</size>", () => SetTutorialCollapsed(false), 56f, 24f);
+            var tab = UIKit.MakeButton(hud.transform, TabKeys, () => SetTutorialCollapsed(false), 56f, 24f);
+            tabLabel = tab.GetComponentInChildren<TextMeshProUGUI>();
             var tabRt = (RectTransform)tab.transform;
             tabRt.anchorMin = tabRt.anchorMax = new Vector2(0f, 1f);
             tabRt.pivot = new Vector2(0f, 1f);
             tabRt.anchoredPosition = new Vector2(24f, -250f);
-            tabRt.sizeDelta = new Vector2(260f, 56f);
+            tabRt.sizeDelta = new Vector2(300f, 56f);
             tutorialTab = tab.gameObject;
             tutorialTab.SetActive(false);
 
@@ -169,12 +189,17 @@ namespace TechLib
             holdingText.rectTransform.anchoredPosition = new Vector2(30f, 20f);
             holdingText.rectTransform.sizeDelta = new Vector2(0f, 80f);
 
-            var help = helpLine = UIKit.MakeText(hud.transform, "WASD move | Space jump | E interact | R read | Q put back | J journal | Esc or PAUSE pause", 24f, UIKit.MutedColor, TextAlignmentOptions.Right);
+            var help = helpLine = UIKit.MakeText(hud.transform, "WASD move | Space jump | E interact | R read | Q put back | J journal | 1 tutorial | Esc or P pause", 24f, UIKit.MutedColor, TextAlignmentOptions.Right);
             help.rectTransform.anchorMin = new Vector2(0.45f, 0f);
             help.rectTransform.anchorMax = new Vector2(1f, 0f);
             help.rectTransform.pivot = new Vector2(1f, 0f);
             help.rectTransform.anchoredPosition = new Vector2(-30f, 20f);
             help.rectTransform.sizeDelta = new Vector2(0f, 40f);
+            // one line on every screen width: the text gets smaller instead of wrapping off the screen
+            help.textWrappingMode = TextWrappingModes.NoWrap;
+            help.enableAutoSizing = true;
+            help.fontSizeMin = 14f;
+            help.fontSizeMax = 24f;
 
             // Notification bar (wood, with an open-book icon) for toasts
             var tb = UIKit.MakeWood(hud.transform, "Notification");
@@ -193,11 +218,12 @@ namespace TechLib
 
             // PAUSE button for keyboard and mouse: same place as the touch PAUSE button (top right, under the score panel).
             // It sends the same action as the touch button, so LibraryGame handles it like Esc.
-            var pause = UIKit.MakeButton(hud.transform, "PAUSE  <size=70%>Esc</size>", () => TouchInput.Press(TouchAction.Pause), 64f, 26f);
+            var pause = UIKit.MakeButton(hud.transform, PauseKeys, () => TouchInput.Press(TouchAction.Pause), 64f, 26f);
+            pauseLabel = pause.GetComponentInChildren<TextMeshProUGUI>();
             var prt = (RectTransform)pause.transform;
             prt.anchorMin = prt.anchorMax = new Vector2(1f, 1f);
-            prt.anchoredPosition = new Vector2(-114f, -292f);
-            prt.sizeDelta = new Vector2(180f, 64f);
+            prt.anchoredPosition = new Vector2(-134f, -292f);
+            prt.sizeDelta = new Vector2(220f, 64f);
             pauseButton = pause.gameObject;
 
             Touch = gameObject.AddComponent<TouchControls>();
@@ -213,6 +239,11 @@ namespace TechLib
             if (touch == touchLayout) return;
             touchLayout = touch;
             helpLine.gameObject.SetActive(!touch);
+            // key hints only for keyboard play
+            hideLabel.text = touch ? "Hide" : HideKeys;
+            skipLabel.text = touch ? "Skip tutorial" : SkipKeys;
+            tabLabel.text = touch ? "TUTORIAL  <size=75%>show</size>" : TabKeys;
+            pauseLabel.text = touch ? "PAUSE" : PauseKeys;
             // the notice bar moves up, above the JUMP and USE buttons
             var toast = (RectTransform)toastPanel.transform;
             toast.anchorMin = toast.anchorMax = new Vector2(0.5f, touch ? 0.36f : 0.2f);
@@ -390,7 +421,7 @@ namespace TechLib
 
         public void ShowPause(Action onResume, Action onJournal, Action onShop, Action onSettings, Action onReturnToDesk, Action onHowToPlay, Action onLeave)
         {
-            var p = Modal.Open("Paused", 640f, 880f);
+            var p = Modal.Open("Paused", 640f, 750f);   // no empty space, so a phone shrinks it less
             UIKit.MakeButton(p, "Resume", onResume, 64f, 30f);
             UIKit.MakeButton(p, "Journal", onJournal, 64f, 30f);
             UIKit.MakeButton(p, "Library Shop", onShop, 64f, 30f);
@@ -398,6 +429,21 @@ namespace TechLib
             UIKit.MakeButton(p, "How to Play", onHowToPlay, 64f, 30f);
             UIKit.MakeButton(p, "Return to Desk  <size=70%>(if you are stuck)</size>", onReturnToDesk, 64f, 30f);
             UIKit.MakeButton(p, "Leave Library", onLeave, 64f, 30f);
+            // low-key link to the source code (opens a new tab, or the default browser in the Windows app)
+            var link = UIKit.MakeText(p, "Source code: <u>github.com/shintaro-szk/tech-lib</u>", 20f, UIKit.MutedColor);
+            link.raycastTarget = true;
+            link.gameObject.AddComponent<LayoutElement>().preferredHeight = 34f;
+            var lb = link.gameObject.AddComponent<Button>();
+            lb.transition = Selectable.Transition.ColorTint;
+            lb.targetGraphic = link;
+            var colors = lb.colors;
+            colors.highlightedColor = new Color(1.25f, 1.15f, 0.9f, 1f);
+            lb.colors = colors;
+            lb.onClick.AddListener(() =>
+            {
+                AudioManager.Play(Sfx.Click, 0.6f);
+                Browser.OpenLink(Browser.RepoUrl);
+            });
         }
 
         /// <summary>Catalog terminal: keyword search that answers with a shelf location.</summary>
