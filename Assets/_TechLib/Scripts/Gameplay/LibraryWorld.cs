@@ -21,6 +21,10 @@ namespace TechLib
         public Transform root;
         public Transform deskBookSpot;
         public readonly Dictionary<string, BookObject> Books = new Dictionary<string, BookObject>();
+        /// <summary>The sign of each shelf (the tutorial points at it).</summary>
+        public readonly Dictionary<Category, Transform> SignAnchors = new Dictionary<Category, Transform>();
+        /// <summary>The catalog terminal on the desk (the tutorial points at it).</summary>
+        public Transform TerminalAnchor;
 
         static Material baseMaterial;
         static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
@@ -55,7 +59,7 @@ namespace TechLib
             }
             m = new Material(baseMaterial);
             m.color = tint;
-            m.SetTexture("_BaseMap", tex);
+            m.SetTexture("_BaseMap", PixelArt.ForWorld(tex));   // mipmapped copy: no shimmer at a distance
             m.SetTextureScale("_BaseMap", tiling);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.12f);
             matCache[key] = m;
@@ -140,8 +144,8 @@ namespace TechLib
 
             // warm, golden-hour ambience like the branding art
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.5f, 0.36f);
-            RenderSettings.ambientEquatorColor = new Color(0.5f, 0.36f, 0.22f);
+            RenderSettings.ambientSkyColor = new Color(0.72f, 0.58f, 0.42f);
+            RenderSettings.ambientEquatorColor = new Color(0.58f, 0.42f, 0.27f);
             RenderSettings.ambientGroundColor = new Color(0.28f, 0.18f, 0.1f);
 
             BuildRoom();
@@ -220,6 +224,11 @@ namespace TechLib
             Box("Rail Back", root, new Vector3(0f, 1.02f, -6.95f), new Vector3(16f, 0.06f, 0.08f), PixelArt.WoodDark, false);
 
             BuildArchway();
+            // invisible wall across the archway: patrons walk out through it (they move without physics), the player cannot
+            var blocker = new GameObject("Archway Blocker").AddComponent<BoxCollider>();
+            blocker.transform.SetParent(root, false);
+            blocker.transform.localPosition = new Vector3(0f, 1.6f, 7.0f);
+            blocker.size = new Vector3(2.6f, 3.4f, 0.3f);
             foreach (float x in new[] { -4.2f, 4.2f }) BuildArchedWindow(x);
 
             // Rugs: red carpet with gold border (like the reference reading room)
@@ -293,8 +302,8 @@ namespace TechLib
         {
             const float z = -6.97f, bottom = 0.95f, top = 2.55f, half = 0.8f;
             var sky = MakeEmissive(Color.white, 1.4f);
-            sky.SetTexture("_BaseMap", PixelArt.WindowSky);
-            sky.SetTexture("_EmissionMap", PixelArt.WindowSky);
+            sky.SetTexture("_BaseMap", PixelArt.ForWorld(PixelArt.WindowSky));
+            sky.SetTexture("_EmissionMap", PixelArt.ForWorld(PixelArt.WindowSky));
             var pane = Prim(PrimitiveType.Cube, "Window", root, new Vector3(x, (bottom + top) * 0.5f, z), new Vector3(half * 2f, top - bottom, 0.04f), sky);
             // arched top as stacked strips (pixel staircase)
             for (int s = 0; s < 5; s++)
@@ -353,6 +362,7 @@ namespace TechLib
             // catalog terminal
             var monitor = Box("Catalog Terminal", deskRoot, new Vector3(-1.0f, 1.38f, -0.1f), new Vector3(0.72f, 0.48f, 0.06f), new Color(0.06f, 0.08f, 0.12f));
             monitor.AddComponent<Interactable>().kind = InteractKind.Terminal;
+            TerminalAnchor = monitor.transform;
             var screen = Box("Screen", deskRoot, new Vector3(-1.0f, 1.38f, -0.135f), new Vector3(0.64f, 0.4f, 0.01f), Color.black, false);
             screen.GetComponent<Renderer>().sharedMaterial = MakeEmissive(new Color(0.1f, 0.45f, 0.55f), 1.2f);
             terminalScreen = screen.GetComponent<Renderer>();
@@ -422,8 +432,8 @@ namespace TechLib
                 float y = 0.35f + row * 0.6f;
                 BoxTex("Board", shelf, new Vector3(0f, y - 0.28f, -0.14f), new Vector3(3.6f, 0.05f, 0.62f), PixelArt.Planks, Color.white, new Vector2(4f, 1f));
                 // a whole row of pixel-art spines on one textured panel (replaces hundreds of filler boxes)
-                BoxTex("Book Row", shelf, new Vector3(0f, y - 0.03f, -0.16f), new Vector3(3.5f, 0.48f, 0.08f),
-                    PixelArt.BookRow((int)category * 10 + row), Color.white, new Vector2(2f, 1f));
+                BoxTex("Book Row", shelf, new Vector3(0f, y - 0.03f, -0.235f), new Vector3(3.5f, 0.48f, 0.07f),   // front at -0.27, clear of the body face (-0.2): no z-fighting
+                    PixelArt.BookRow((int)category * 10 + row), new Color(0.72f, 0.68f, 0.64f), new Vector2(2f, 1f));   // darker, so the real books stand out
 
                 // Row 2 (eye level) holds levels 1-5, row 1 holds levels 6-10.
                 bool topicRow = row == 1 || row == 2;
@@ -433,41 +443,63 @@ namespace TechLib
                     {
                         int ti = firstTopic + i;
                         if (ti < topics.Count)
-                            BuildBook(topics[ti], shelf, new Vector3(slots[i], y - 0.25f + BookH * 0.5f, -0.3f), row == 2 ? 1 : 2);
+                            BuildBook(topics[ti], shelf, new Vector3(slots[i], y - 0.25f + BookH * 0.5f, -0.34f), row == 2 ? 1 : 2);
                     }
+                if (topicRow)
+                {
+                    // small brass tag on the front edge of the board: which levels this row holds
+                    Box("Level Tag", shelf, new Vector3(-1.55f, y - 0.335f, -0.46f), new Vector3(0.42f, 0.09f, 0.02f), PixelArt.GoldDark, false);
+                    var tag = Text3D(shelf, row == 2 ? "LEVELS 1-5" : "LEVELS 6-10", new Vector3(-1.55f, y - 0.335f, -0.472f), Quaternion.identity, new Vector2(0.4f, 0.08f), 0.5f, PixelArt.Ink);
+                    tag.textWrappingMode = TextWrappingModes.NoWrap;
+                }
             }
 
             // brass plaque on the crown
-            var signPanel = Box("Plaque", shelf, new Vector3(0f, 3.43f, -0.2f), new Vector3(2.4f, 0.24f, 0.05f), Color.white, false);
-            signPanel.GetComponent<Renderer>().sharedMaterial = MakeEmissive(PixelArt.Gold, 0.35f);
-            Box("Plaque Rim", shelf, new Vector3(0f, 3.43f, -0.18f), new Vector3(2.5f, 0.3f, 0.04f), PixelArt.WoodDeep, false);
-            var sign = Text3D(shelf, category.Label().ToUpperInvariant(), new Vector3(0f, 3.43f, -0.23f), Quaternion.identity, new Vector2(2.3f, 0.22f), 2.0f, PixelArt.Ink);
+            // big brass sign hung on the FRONT of the crown, tilted down toward the player, so it reads from the floor
+            var signRoot = new GameObject("Sign").transform;
+            signRoot.SetParent(shelf, false);
+            signRoot.localPosition = new Vector3(0f, 3.3f, -0.53f);
+            signRoot.localRotation = Quaternion.Euler(-15f, 0f, 0f);
+            var signPanel = Box("Plaque", signRoot, Vector3.zero, new Vector3(3.2f, 0.42f, 0.04f), Color.white, false);
+            signPanel.GetComponent<Renderer>().sharedMaterial = MakeEmissive(PixelArt.Gold, 0.55f);
+            Box("Plaque Rim", signRoot, new Vector3(0f, 0f, 0.025f), new Vector3(3.32f, 0.52f, 0.03f), PixelArt.WoodDeep, false);
+            var sign = Text3D(signRoot, category.Label().ToUpperInvariant(), new Vector3(0f, 0f, -0.025f), Quaternion.identity, new Vector2(3.05f, 0.36f), 3.2f, PixelArt.Ink);
             sign.textWrappingMode = TextWrappingModes.NoWrap;
             sign.fontStyle = FontStyles.Bold;
+            SignAnchors[category] = signRoot;
             // category color ribbon so shelves stay easy to tell apart
             Box("Ribbon", shelf, new Vector3(0f, 3.28f, -0.5f), new Vector3(2.5f, 0.06f, 0.02f), category.ShelfColor(), false);
         }
 
+        static Material bandNormal, bandGlow;
+
         void BuildBook(TopicData topic, Transform shelf, Vector3 localPos, int shelfRow)
         {
+            if (bandNormal == null) bandNormal = MakeEmissive(PixelArt.Gold, 0.4f);
+            if (bandGlow == null) bandGlow = MakeEmissive(PixelArt.Glow, 2.2f);
             var go = new GameObject("Book " + topic.Title);
             go.transform.SetParent(shelf, false);
             go.transform.localPosition = localPos;
             var col = go.AddComponent<BoxCollider>();
             col.size = new Vector3(BookW, BookH, BookD);
 
-            // leather cover in the category colour, pulled toward the warm reference palette, with gold tooling
-            var cover = Color.Lerp(Color.Lerp(topic.Category.ShelfColor(), PixelArt.WoodMid, 0.35f), Color.black, (topic.Level % 3) * 0.08f);
+            // leather cover in the bright category colour (the real books must stand out from the painted spine rows),
+            // with a gold band at the top of the spine
+            var cover = Color.Lerp(Color.Lerp(topic.Category.ShelfColor(), Color.white, 0.1f), Color.black, (topic.Level % 3) * 0.06f);
             Prim(PrimitiveType.Cube, "Cover", go.transform, Vector3.zero, new Vector3(BookW, BookH, BookD), MakeMat(PixelArt.BookCover(cover), Color.white, Vector2.one));
             Prim(PrimitiveType.Cube, "Pages", go.transform, new Vector3(0f, 0f, 0.012f), new Vector3(BookW * 0.86f, BookH * 0.94f, BookD * 0.94f), MakeMat(PixelArt.ParchmentTex, Color.white, Vector2.one));
+            var band = Prim(PrimitiveType.Cube, "Gold Band", go.transform, new Vector3(0f, BookH * 0.4f, -BookD * 0.5f - 0.002f), new Vector3(BookW + 0.004f, 0.03f, 0.006f), bandNormal);
 
-            var spine = Text3D(go.transform, topic.Title, new Vector3(0f, 0f, -BookD * 0.5f - 0.004f), Quaternion.Euler(0f, 0f, 90f),
-                new Vector2(BookH * 0.62f, BookW * 0.8f), 0.45f, PixelArt.Cream);
+            var spine = Text3D(go.transform, topic.Title, new Vector3(0f, -0.02f, -BookD * 0.5f - 0.004f), Quaternion.Euler(0f, 0f, 90f),
+                new Vector2(BookH * 0.7f, BookW * 0.86f), 0.6f, PixelArt.Cream);
             spine.textWrappingMode = TextWrappingModes.Normal;
             spine.fontStyle = FontStyles.Bold;
 
             go.AddComponent<Interactable>().kind = InteractKind.Book;
             var book = go.AddComponent<BookObject>();
+            book.Band = band.GetComponent<Renderer>();
+            book.BandNormal = bandNormal;
+            book.BandGlow = bandGlow;
             book.Topic = topic;
             book.HomeParent = shelf;
             book.HomeLocalPos = localPos;
@@ -524,7 +556,7 @@ namespace TechLib
             }
 
             // Plants
-            foreach (var p in new[] { new Vector3(-1.8f, 0f, 6.4f), new Vector3(1.8f, 0f, 6.4f), new Vector3(-7.3f, 0f, -6.6f), new Vector3(7.3f, 0f, -6.6f), new Vector3(-7.3f, 0f, 6.6f), new Vector3(7.3f, 0f, 6.6f) })
+            foreach (var p in new[] { new Vector3(-1.8f, 0f, 6.4f), new Vector3(1.8f, 0f, 6.4f), new Vector3(-6.3f, 0f, -6.55f), new Vector3(6.3f, 0f, -6.55f), new Vector3(-6.3f, 0f, 6.55f), new Vector3(6.3f, 0f, 6.55f) })   // clear of the shelf ends
                 BuildPlant(p);
 
             // Posters
@@ -710,7 +742,7 @@ namespace TechLib
             wb.tint.Override(4f);
 
             var color = profile.Add<ColorAdjustments>();
-            color.postExposure.Override(0.35f);
+            color.postExposure.Override(0.6f);   // a little brighter: books and signs read better
             color.contrast.Override(14f);
             color.saturation.Override(0f);
             color.colorFilter.Override(new Color(1f, 0.95f, 0.86f));

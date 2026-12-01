@@ -50,6 +50,20 @@ namespace TechLib
             bool lockMouse = on && !TouchInput.Active;
             Cursor.lockState = lockMouse ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !lockMouse;
+            Browser.WantPointerLock(lockMouse);
+        }
+
+        /// <summary>Puts the player at a position, facing the yaw angle, with no speed (Return to Desk, fall rescue).</summary>
+        public void Teleport(Vector3 position, float yaw)
+        {
+            bool was = cc.enabled;
+            cc.enabled = false;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            cc.enabled = was;
+            pitch = 0f;
+            if (cameraTransform != null) cameraTransform.localEulerAngles = Vector3.zero;
+            horizontalVelocity = Vector3.zero;
+            verticalVelocity = 0f;
         }
 
         /// <summary>Asks for a jump; it happens as soon as the player is (or just was) on the ground.</summary>
@@ -79,7 +93,10 @@ namespace TechLib
 
                 Vector2 look = touchLook * SaveSystem.Data.sensitivity * TouchLookFactor;
                 // Browsers send fake mouse moves for touches, so the mouse does not turn the view in touch mode.
-                if (mouse != null && focused && !TouchInput.Active) look += mouse.delta.ReadValue() * SaveSystem.Data.sensitivity;
+                // The mouse turns the view only while it is really locked: a free cursor stops at the screen edge,
+                // and the view could not turn further (no full 360 degrees). Until the lock is back, the game
+                // shows "Click to look around".
+                if (mouse != null && focused && !TouchInput.Active && Browser.PointerLocked) look += mouse.delta.ReadValue() * SaveSystem.Data.sensitivity;
                 transform.Rotate(0f, look.x, 0f);
                 pitch = Mathf.Clamp(pitch - look.y, -80f, 80f);
                 cameraTransform.localEulerAngles = new Vector3(pitch, 0f, 0f);

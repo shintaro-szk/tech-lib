@@ -12,16 +12,40 @@ namespace TechLib
         public Quaternion HomeLocalRot;
         public int ShelfRow;   // 1 = upper, 2 = lower (for the catalog hint)
 
+        public Renderer Band;                       // gold band on the spine; glows while the player looks at the book
+        public Material BandNormal, BandGlow;
+
         Collider col;
         Coroutine moving;
+        bool highlighted;
+        float pull;   // 0 = on the shelf, 1 = pulled out a little toward the player
 
         public bool AtHome { get; private set; } = true;
 
         void Awake() { col = GetComponent<Collider>(); }
 
+        /// <summary>The book the crosshair is on slides out a little and its gold band glows.</summary>
+        public void SetHighlight(bool on)
+        {
+            if (highlighted == on) return;
+            highlighted = on;
+            if (Band != null && BandNormal != null && BandGlow != null) Band.sharedMaterial = on ? BandGlow : BandNormal;
+        }
+
+        void Update()
+        {
+            if (!AtHome || moving != null) { pull = 0f; return; }
+            float target = highlighted ? 1f : 0f;
+            if (pull == target) return;
+            pull = Mathf.MoveTowards(pull, target, Time.deltaTime * 8f);
+            transform.localPosition = HomeLocalPos + new Vector3(0f, 0f, -0.05f * pull);   // local -z faces the room
+        }
+
         public void MoveTo(Transform parent, Vector3 localPos, Quaternion localRot, float duration = 0.3f, bool home = false)
         {
             if (moving != null) StopCoroutine(moving);
+            SetHighlight(false);
+            pull = 0f;
             transform.SetParent(parent, true);
             AtHome = home;
             if (col != null) col.enabled = home;

@@ -65,6 +65,42 @@ namespace TechLib
             return t;
         }
 
+        static readonly Dictionary<Texture2D, Texture2D> worldCopies = new Dictionary<Texture2D, Texture2D>();
+
+        /// <summary>
+        /// The version of a pixel texture for 3D surfaces: 4 times larger (each texel becomes a 4 x 4 block),
+        /// with mipmaps, trilinear filtering and anisotropic filtering. Up close it still looks like crisp pixel art;
+        /// far away and at flat angles it averages smoothly, so book spines and floor planks do not shimmer,
+        /// flicker or pop in and out while the player moves. UI sprites keep the plain point-filtered texture.
+        /// </summary>
+        public static Texture2D ForWorld(Texture2D src)
+        {
+            if (src == null || !src.isReadable) return src;
+            Texture2D t;
+            if (worldCopies.TryGetValue(src, out t) && t != null) return t;
+            const int up = 4;
+            int w = src.width, h = src.height;
+            var srcPx = src.GetPixels32();
+            var px = new Color32[w * up * h * up];
+            for (int y = 0; y < h * up; y++)
+            {
+                int sy = y / up;
+                for (int x = 0; x < w * up; x++) px[y * w * up + x] = srcPx[sy * w + x / up];
+            }
+            t = new Texture2D(w * up, h * up, TextureFormat.RGBA32, true)
+            {
+                name = src.name + "_world",
+                wrapMode = src.wrapMode,
+                filterMode = FilterMode.Trilinear,
+                anisoLevel = 4,
+                mipMapBias = -0.3f   // a little sharper at mid distance
+            };
+            t.SetPixels32(px);
+            t.Apply(true, true);
+            worldCopies[src] = t;
+            return t;
+        }
+
         static float Hash(int x, int y, int seed)
         {
             unchecked
