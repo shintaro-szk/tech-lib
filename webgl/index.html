@@ -46,6 +46,10 @@
     #bar-fill { height: 100%; width: 0%; background: var(--accent); }
     #status { margin-top: 10px; font-size: 13px; color: var(--muted); }
     #loading.error #status { color: var(--text); }
+    #tap { margin-top: 8px; font-size: 13px; color: var(--accent); }
+    :fullscreen #tap, :-webkit-full-screen #tap { display: none; }
+    /* the whole page is fullscreen: keep the canvas filling it */
+    html:fullscreen, html:-webkit-full-screen { width: 100%; height: 100%; background: var(--page-bg); }
   </style>
 </head>
 <body>
@@ -54,6 +58,7 @@
     <h1>TECH LIBRARY</h1>
     <div id="bar"><div id="bar-fill"></div></div>
     <div id="status">Opening the library... Play with a keyboard and a mouse, or with a touch screen.</div>
+    <div id="tap">Tap or click anywhere to play in fullscreen.</div>
   </div>
   <div id="rotate" role="alert">
     <strong>TECH LIBRARY</strong>
@@ -66,9 +71,9 @@
     var status = document.querySelector("#status");
 
     var config = {
-      dataUrl: "Build/eab16afad5fa8099798839a92274a9d1.data.br",
-      frameworkUrl: "Build/9293829794f4f965cba23c31e5b5e7d2.framework.js.br",
-      codeUrl: "Build/5bb18440ffc3fd3e7864e1498d74ef9c.wasm.br",
+      dataUrl: "Build/6ea0cc82ef2f7247a72127e49a5fe7f6.data.br",
+      frameworkUrl: "Build/a39e7f6286057b648a71d37709306cec.framework.js.br",
+      codeUrl: "Build/858729c8cfded4a0d663aead1284aa03.wasm.br",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "DefaultCompany",
       productName: "Tech Library",
@@ -77,6 +82,35 @@
       // otherwise makes the game draw many more pixels than the eye can see
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     };
+
+    // Fullscreen for the WHOLE PAGE (not only the canvas): Unity's hidden text box for the phone keyboard
+    // is outside the canvas, and it must be inside the fullscreen area, or the keyboard does not open.
+    // A browser allows fullscreen only after a tap, click or key. The first one, also on this loading
+    // screen, enters fullscreen when the setting is On (the game keeps techlib.fullscreen up to date).
+    var techLibFullscreen = window.techLibFullscreen = {
+      want: (function () { try { return localStorage.getItem("techlib.fullscreen") !== "0"; } catch (e) { return true; } })(),
+      enter: function () {
+        if (!techLibFullscreen.want || document.fullscreenElement || document.webkitFullscreenElement) return;
+        var el = document.documentElement;
+        var req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!req) return;   // for example Safari on iPhone: no fullscreen for web pages
+        try {
+          var p = req.call(el, { navigationUI: "hide" });
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+      }
+    };
+    ["pointerup", "touchend", "click"].forEach(function (type) {
+      document.addEventListener(type, techLibFullscreen.enter, true);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") techLibFullscreen.enter();
+    }, true);
+    // phones: keep landscape while fullscreen (where the browser supports it)
+    document.addEventListener("fullscreenchange", function () {
+      if (!document.fullscreenElement || !screen.orientation || !screen.orientation.lock) return;
+      if (window.matchMedia("(pointer: coarse)").matches) screen.orientation.lock("landscape").catch(function () {});
+    });
 
     // In fullscreen, ask the browser to send Esc to the game (Keyboard Lock API, Chrome and Edge).
     // Then one Esc press pauses the game and the page stays fullscreen. Holding Esc still leaves fullscreen.
@@ -89,7 +123,7 @@
     });
 
     var script = document.createElement("script");
-    script.src = "Build/f4259835f321987435c60e837fe41176.loader.js";
+    script.src = "Build/dd46345d78fced8f6741a858b6bc5461.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = Math.round(progress * 100) + "%";
