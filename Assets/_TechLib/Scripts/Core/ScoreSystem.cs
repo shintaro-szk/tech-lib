@@ -3,6 +3,35 @@ using UnityEngine;
 
 namespace TechLib
 {
+    /// <summary>
+    /// One row of the service summary, saved as the text "label|value" (struct: a small pair of values).
+    /// The four special labels below are saved in old summaries too, so their text must never change.
+    /// </summary>
+    public struct SummaryLine
+    {
+        public const string TotalLabel = "TOTAL";
+        public const string CoinsLabel = "COINS";
+        public const string BadgeLabel = "BADGE";
+        public const string RankLabel = "RANK";
+
+        public string Label;
+        public string Value;
+
+        public SummaryLine(string label, string value)
+        {
+            Label = label;
+            Value = value;
+        }
+
+        public static SummaryLine Parse(string line)
+        {
+            string[] parts = line.Split('|');
+            return new SummaryLine(parts[0], parts.Length > 1 ? parts[1] : "");
+        }
+
+        public override string ToString() { return Label + "|" + Value; }
+    }
+
     public class ServiceResult
     {
         public string Title;
@@ -27,6 +56,9 @@ namespace TechLib
         public const float FastTime = 45f;
         public const float SlowTime = 120f;
         public const float HardMultiplier = 1.2f;
+        public const float StreakStep = 0.1f;      // each perfect patron in a row adds x0.1
+        public const float MaxStreakMultiplier = 2f;
+        public const float PointsPerCoin = 10f;
 
         static SaveData D { get { return SaveSystem.Data; } }
 
@@ -41,7 +73,7 @@ namespace TechLib
         public void WrongBook() { D.curWrongBooks++; }
         public void WrongAnswer() { D.curWrongAnswers++; }
 
-        public static float StreakMultiplier(int streak) { return Mathf.Min(2f, 1f + 0.1f * streak); }
+        public static float StreakMultiplier(int streak) { return Mathf.Min(MaxStreakMultiplier, 1f + StreakStep * streak); }
 
         public static int SpeedPoints(float seconds)
         {
@@ -83,7 +115,7 @@ namespace TechLib
             mult *= streakMult;
 
             r.Points = Mathf.RoundToInt(subtotal * mult);
-            r.Coins = Mathf.Max(1, Mathf.RoundToInt(r.Points / 10f));
+            r.Coins = Mathf.Max(1, Mathf.RoundToInt(r.Points / PointsPerCoin));
             r.Title = r.Perfect ? "Perfect Service!" : "Service Complete";
 
             d.totalScore += r.Points;
@@ -98,10 +130,10 @@ namespace TechLib
             // remembered so the same summary is shown again if the player leaves and resumes
             d.summaryTitle = r.Title;
             d.summaryLines = new List<string>(r.Lines);
-            d.summaryLines.Add("TOTAL|+" + r.Points);
-            d.summaryLines.Add("COINS|+" + r.Coins);
-            foreach (var b in r.NewBadges) d.summaryLines.Add("BADGE|" + b.Title);
-            if (r.NewRank != null) d.summaryLines.Add("RANK|" + r.NewRank.Title);
+            d.summaryLines.Add(new SummaryLine(SummaryLine.TotalLabel, "+" + r.Points).ToString());
+            d.summaryLines.Add(new SummaryLine(SummaryLine.CoinsLabel, "+" + r.Coins).ToString());
+            foreach (var b in r.NewBadges) d.summaryLines.Add(new SummaryLine(SummaryLine.BadgeLabel, b.Title).ToString());
+            if (r.NewRank != null) d.summaryLines.Add(new SummaryLine(SummaryLine.RankLabel, r.NewRank.Title).ToString());
             return r;
         }
     }

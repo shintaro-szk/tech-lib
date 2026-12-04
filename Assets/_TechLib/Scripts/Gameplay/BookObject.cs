@@ -4,13 +4,18 @@ using UnityEngine;
 namespace TechLib
 {
     /// <summary>A physical book on a shelf that represents one topic.</summary>
-    public class BookObject : MonoBehaviour
+    public class BookObject : MonoBehaviour, IInteractable
     {
+        public const int UpperRow = 1;   // eye level: levels 1-5
+        public const int LowerRow = 2;   // levels 6-10
+        const float PullSpeed = 8f;      // how fast the looked-at book slides out
+        const float PullDistance = 0.05f;
+
         public TopicData Topic;
         public Transform HomeParent;
         public Vector3 HomeLocalPos;
         public Quaternion HomeLocalRot;
-        public int ShelfRow;   // 1 = upper, 2 = lower (for the catalog hint)
+        public int ShelfRow;   // UpperRow or LowerRow (for the catalog hint)
 
         public Renderer Band;                       // gold band on the spine; glows while the player looks at the book
         public Material BandNormal, BandGlow;
@@ -23,6 +28,18 @@ namespace TechLib
         public bool AtHome { get; private set; } = true;
 
         void Awake() { col = GetComponent<Collider>(); }
+
+        // ---------- IInteractable ----------
+
+        public string Prompt(LibraryGame game)
+        {
+            return "<b>" + Topic.Title + "</b>\n<size=75%>" + LibraryGame.UseKey + " Pick up and read</size>";
+        }
+
+        public void Use(LibraryGame game)
+        {
+            if (AtHome) game.PickUp(this);
+        }
 
         /// <summary>The book the crosshair is on slides out a little and its gold band glows.</summary>
         public void SetHighlight(bool on)
@@ -37,8 +54,8 @@ namespace TechLib
             if (!AtHome || moving != null) { pull = 0f; return; }
             float target = highlighted ? 1f : 0f;
             if (pull == target) return;
-            pull = Mathf.MoveTowards(pull, target, Time.deltaTime * 8f);
-            transform.localPosition = HomeLocalPos + new Vector3(0f, 0f, -0.05f * pull);   // local -z faces the room
+            pull = Mathf.MoveTowards(pull, target, Time.deltaTime * PullSpeed);
+            transform.localPosition = HomeLocalPos + new Vector3(0f, 0f, -PullDistance * pull);   // local -z faces the room
         }
 
         public void MoveTo(Transform parent, Vector3 localPos, Quaternion localRot, float duration = 0.3f, bool home = false)

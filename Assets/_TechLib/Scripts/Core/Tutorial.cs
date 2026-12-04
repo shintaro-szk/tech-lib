@@ -14,6 +14,8 @@ namespace TechLib
         public enum Step { Look, Walk, Talk, Catalog, Shelf, CheckBook, Give, Answer, Done }
         public enum Event { TalkedToPatron, OpenedCatalog, PickedUpBook, HandedOver }
         const int StepCount = 8;
+        const float LookDegreesNeeded = 100f;   // the Look step ends after this much turning
+        const float WalkDistanceNeeded = 2.5f;  // the Walk step ends after this many meters
 
         // what the tutorial needs from the game
         public LibraryUI ui;
@@ -24,8 +26,7 @@ namespace TechLib
         public Func<BookObject> held;
         public Func<bool> canWalk;        // true while the player walks around (no pop-up open)
         public Func<bool> patronAtDesk;
-        public Func<int> phase;           // LibraryGame.Phase as an int: 0 request, 1 follow-up, 2 explanation, 3 summary
-        public Action onFinished;
+        public Func<Phase> phase;         // request, follow-up, explanation or summary
 
         public bool Running { get; private set; }
         Step step;
@@ -59,8 +60,7 @@ namespace TechLib
             SaveSystem.Save();
             ui.SetTutorialCard(null, null, null);
             if (marker != null) marker.gameObject.SetActive(false);
-            if (completed) ui.Toast("Tutorial complete! Visit the Library Shop board behind your desk to spend your coins.", 4.5f);
-            if (onFinished != null) onFinished();
+            if (completed) ui.Toast("Tutorial complete. Spend your coins at the Library Shop board behind your desk.", 4.5f);
         }
 
         public void Notify(Event e)
@@ -94,12 +94,12 @@ namespace TechLib
             if (!Running) return;
 
             // progress that the game state already shows (for example after a reload or a replay mid-service)
-            int ph = phase();
-            if (ph >= 1 && step < Step.Answer) step = Step.Answer;
+            Phase ph = phase();
+            if (ph != Phase.Request && step < Step.Answer) step = Step.Answer;
             var book = held();
             if (book != null && step < Step.CheckBook) step = Step.CheckBook;
             // the book went back to the shelf: find the right one again
-            if (book == null && ph == 0 && (step == Step.CheckBook || step == Step.Give)) { step = Step.Shelf; shownText = null; }
+            if (book == null && ph == Phase.Request && (step == Step.CheckBook || step == Step.Give)) { step = Step.Shelf; shownText = null; }
 
             // look and walk steps measure the player's own movement
             float yaw = player.eulerAngles.y;
@@ -109,8 +109,8 @@ namespace TechLib
             Vector3 lp = lastPos; lp.y = 0f;
             walked += Vector3.Distance(p, lp);
             lastPos = player.position;
-            if (step == Step.Look && turned > 100f) Advance(Step.Walk);
-            if (step == Step.Walk && walked > 2.5f) Advance(Step.Talk);
+            if (step == Step.Look && turned > LookDegreesNeeded) Advance(Step.Walk);
+            if (step == Step.Walk && walked > WalkDistanceNeeded) Advance(Step.Talk);
             if (step == Step.CheckBook && book != null && book.Topic == current() && canWalk()) Advance(Step.Give);
 
             string body;
@@ -218,10 +218,10 @@ namespace TechLib
         public static void ShowWelcome(LibraryUI ui, Action onStart, Action onSkip)
         {
             bool touch = TouchInput.Active;
-            var titles = new[] { "Welcome, Librarian!", "Serving a Patron", "Controls" };
+            var titles = new[] { "Your First Day", "Serving a Patron", "Controls" };
             var pages = new[]
             {
-                "You are the new librarian of the <b>Tech Library</b>.\n\nStudents, teachers, IT professionals and curious visitors come to your desk. Each one wants to learn about an IT topic.\n\nYour job: find the right book, and help them understand it.",
+                "You are the new librarian of the <b>Tech Library</b>.\n\nPeople come to your desk with questions about IT. Some are students with a quiz tomorrow, some are teachers, and some just got curious.\n\nFind the book they need, then help them understand it.",
                 "<b>1.</b> Read the patron's request at the top of the screen.\n<b>2.</b> Find the book on the shelves. The catalog computer on your desk tells you where it is.\n<b>3.</b> Read the book, and give it to the patron.\n<b>4.</b> Answer the patron's question, and read the short explanation.\n\nYou earn points and coins. Mistakes do not remove points.",
                 touch
                     ? "<b>Stick (left side)</b>: walk\n<b>Swipe (right side)</b>: look around\n<b>USE</b>: pick up a book, talk, give a book, use the computer\n<b>READ</b> / <b>PUT BACK</b>: the book you hold\n<b>JOURNAL</b>: topics you learned\n<b>PAUSE</b>: menu, settings, Return to Desk"

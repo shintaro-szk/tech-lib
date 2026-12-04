@@ -249,11 +249,11 @@ The game has 16 badges. A new badge shows a banner. To see the badges, open the 
 | First Patron | Serve your first patron. |
 | Perfect Service | Serve a patron with no mistakes. |
 | On a Roll | Get a streak of 5 perfect patrons. |
-| Unstoppable | Get a streak of 10 perfect patrons. |
+| Ten in a Row | Get a streak of 10 perfect patrons. |
 | Speed Reader | Serve a patron in less than 20 seconds. |
 | Regular Helper | Serve 10 patrons. |
 | Library Favorite | Serve 25 patrons. |
-| Every Shelf Explored | Serve 60 patrons. |
+| Full Round | Serve 60 patrons. |
 | First 1,000 Points | Get 1,000 points in total. |
 | Big Spender | Buy 3 library upgrades. |
 | Basic IT Expert | Learn all Basic IT topics. |
@@ -521,6 +521,7 @@ Assets/
 │   │   ├── Gameplay/                   # The 3D world
 │   │   │   ├── LibraryWorld.cs         # Room, desk, shelves, books, lights
 │   │   │   ├── LibraryWorld.Upgrades.cs  # Shop board and upgrade objects
+│   │   │   ├── Interactables.cs        # IInteractable: desk, catalog, shelves, and shop board
 │   │   │   ├── PatronNPC.cs            # Patron body, face, walk, and speech bubble
 │   │   │   ├── BookObject.cs           # Book movement and highlight
 │   │   │   └── FirstPersonController.cs  # Walk, look, and jump

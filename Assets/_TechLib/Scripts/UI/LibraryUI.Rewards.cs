@@ -154,39 +154,47 @@ namespace TechLib
         {
             var board = Modal.Open(title, 900f, 820f);
             var p = UIKit.MakeScrollArea(board, 6f);   // the rows scroll on a short screen, so the text keeps its size
-            foreach (var line in lines)
+            foreach (string text in lines)
             {
-                var parts = line.Split('|');
-                string label = parts[0], value = parts.Length > 1 ? parts[1] : "";
-                if (label == "TOTAL")
+                SummaryLine line = SummaryLine.Parse(text);
+                string value = line.Value;
+                switch (line.Label)
                 {
-                    UIKit.AddSpacer(p, 6f);
-                    var row = UIKit.MakeRow(p, 56f);
-                    UIKit.MakeText(row, "<b>Points earned</b>", 36f, UIKit.TextColor, TextAlignmentOptions.Left);
-                    UIKit.MakeText(row, "<b>" + value + "</b>", 40f, UIKit.AccentColor, TextAlignmentOptions.Right);
-                }
-                else if (label == "COINS")
-                {
-                    var row = UIKit.MakeRow(p, 44f);
-                    UIKit.MakeText(row, "Coins", 30f, UIKit.TextColor, TextAlignmentOptions.Left);
-                    UIKit.MakeText(row, "● " + value, 32f, Gold, TextAlignmentOptions.Right);
-                }
-                else if (label == "BADGE")
-                {
-                    var t = UIKit.MakeText(p, "Badge unlocked: <b>" + value + "</b>", 28f, Gold);
-                    t.gameObject.AddComponent<LayoutElement>().preferredHeight = 40f;
-                }
-                else if (label == "RANK")
-                {
-                    var t = UIKit.MakeText(p, "New rank: <b>" + value + "</b>", 30f, UIKit.AccentColor);
-                    t.gameObject.AddComponent<LayoutElement>().preferredHeight = 42f;
-                }
-                else
-                {
-                    var row = UIKit.MakeRow(p, 44f);
-                    bool missed = value == "-";
-                    UIKit.MakeText(row, label, 30f, missed ? UIKit.MutedColor : UIKit.TextColor, TextAlignmentOptions.Left);
-                    UIKit.MakeText(row, missed ? "<size=80%>missed</size>" : value, 30f, missed ? UIKit.MutedColor : UIKit.AccentColor, TextAlignmentOptions.Right);
+                    case SummaryLine.TotalLabel:
+                    {
+                        UIKit.AddSpacer(p, 6f);
+                        var row = UIKit.MakeRow(p, 56f);
+                        UIKit.MakeText(row, "<b>Points earned</b>", 36f, UIKit.TextColor, TextAlignmentOptions.Left);
+                        UIKit.MakeText(row, "<b>" + value + "</b>", 40f, UIKit.AccentColor, TextAlignmentOptions.Right);
+                        break;
+                    }
+                    case SummaryLine.CoinsLabel:
+                    {
+                        var row = UIKit.MakeRow(p, 44f);
+                        UIKit.MakeText(row, "Coins", 30f, UIKit.TextColor, TextAlignmentOptions.Left);
+                        UIKit.MakeText(row, value, 32f, Gold, TextAlignmentOptions.Right);
+                        break;
+                    }
+                    case SummaryLine.BadgeLabel:
+                    {
+                        var t = UIKit.MakeText(p, "Badge unlocked: <b>" + value + "</b>", 28f, Gold);
+                        t.gameObject.AddComponent<LayoutElement>().preferredHeight = 40f;
+                        break;
+                    }
+                    case SummaryLine.RankLabel:
+                    {
+                        var t = UIKit.MakeText(p, "New rank: <b>" + value + "</b>", 30f, UIKit.AccentColor);
+                        t.gameObject.AddComponent<LayoutElement>().preferredHeight = 42f;
+                        break;
+                    }
+                    default:
+                    {
+                        var row = UIKit.MakeRow(p, 44f);
+                        bool missed = value == "-";
+                        UIKit.MakeText(row, line.Label, 30f, missed ? UIKit.MutedColor : UIKit.TextColor, TextAlignmentOptions.Left);
+                        UIKit.MakeText(row, missed ? "<size=80%>missed</size>" : value, 30f, missed ? UIKit.MutedColor : UIKit.AccentColor, TextAlignmentOptions.Right);
+                        break;
+                    }
                 }
             }
             UIKit.MakeButton(board, "Next patron", onContinue, 70f, 32f);
@@ -195,7 +203,7 @@ namespace TechLib
         public void ShowShop(SaveData d, Func<Upgrade, string> buy, Action onClose, float scrollTo = 1f)
         {
             var p = Modal.Open("Library Shop", 1150f, 940f);
-            UIKit.MakeText(p, "You have <color=#ffd24d>● " + d.coins.ToString("N0") + " coins</color>. Earn more by serving patrons.", 30f, UIKit.MutedColor);
+            UIKit.MakeText(p, "You have <color=#ffd24d>" + d.coins.ToString("N0") + " coins</color>. Serve patrons to earn more.", 30f, UIKit.MutedColor);
             // the items scroll on a short screen, so the text keeps its full size
             var list = UIKit.MakeScrollArea(p, 12f);
             foreach (var u in Upgrades.All)
@@ -213,7 +221,7 @@ namespace TechLib
                 string label;
                 if (u.IsTheme && owned) label = active ? "Remove" : "Apply";
                 else if (owned) label = "Owned";
-                else label = "● " + u.Price;
+                else label = u.Price + " coins";
                 var btn = UIKit.MakeButton(row, label, () =>
                 {
                     string msg = buy(up);
@@ -223,7 +231,9 @@ namespace TechLib
                     ShowShop(SaveSystem.Data, buy, onClose, scroll);
                     if (!string.IsNullOrEmpty(msg)) Toast(msg);
                 }, 64f, 28f);
-                btn.gameObject.GetComponent<LayoutElement>().flexibleWidth = 1f;
+                var btnLe = btn.gameObject.GetComponent<LayoutElement>();
+                btnLe.flexibleWidth = 1f;
+                btnLe.minWidth = 190f;   // "120 coins" stays on one line next to a long description
                 btn.interactable = !(owned && !u.IsTheme) && (owned || d.coins >= u.Price);
             }
             UIKit.MakeButton(p, "Close", onClose, 64f, 30f);

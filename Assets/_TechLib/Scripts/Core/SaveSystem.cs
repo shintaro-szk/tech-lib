@@ -55,6 +55,24 @@ namespace TechLib
         public bool fullscreen = true;
         public int pixelSize = 1;          // screen pixels per rendered pixel: 1 off, 2 soft, 3 retro
         public int settingsVersion = SaveSystem.SettingsVersion;   // old saves read 0 and get the new defaults once
+
+        /// <summary>A new save with default values (JsonUtility also fills this one from the file).</summary>
+        public SaveData() { }
+
+        /// <summary>
+        /// A new save with no progress that keeps the settings of another save.
+        /// ": this()" first runs the default constructor, then the settings are copied.
+        /// </summary>
+        public SaveData(SaveData settingsFrom) : this()
+        {
+            volume = settingsFrom.volume;
+            musicVolume = settingsFrom.musicVolume;
+            sfxVolume = settingsFrom.sfxVolume;
+            sensitivity = settingsFrom.sensitivity;
+            fullscreen = settingsFrom.fullscreen;
+            pixelSize = settingsFrom.pixelSize;
+            settingsVersion = settingsFrom.settingsVersion;
+        }
     }
 
     public static class SaveSystem
@@ -66,7 +84,8 @@ namespace TechLib
         public const int SettingsVersion = 2;
 
         static SaveData data;
-        static string FilePath { get { return Path.Combine(Application.persistentDataPath, "techlib_save.json"); } }
+        const string SaveFileName = "techlib_save.json";
+        static string FilePath { get { return Path.Combine(Application.persistentDataPath, SaveFileName); } }
 #if UNITY_WEBGL && !UNITY_EDITOR
         // In a browser, PlayerPrefs is stored in IndexedDB and is written at once by PlayerPrefs.Save().
         const string WebKey = "techlib_save";
@@ -190,14 +209,8 @@ namespace TechLib
         {
             Flush();
             var real = Data;
-            var d = new SaveData
+            var d = new SaveData(real)   // the player's settings, nothing else
             {
-                volume = real.volume,
-                musicVolume = real.musicVolume,
-                sfxVolume = real.sfxVolume,
-                sensitivity = real.sensitivity,
-                fullscreen = real.fullscreen,
-                pixelSize = real.pixelSize,
                 settingsVersion = SettingsVersion,
                 hasProgress = true,
                 tutorialDone = true,
@@ -234,17 +247,7 @@ namespace TechLib
         /// <summary>Clears progress (topics, journal, tutorial) but keeps settings.</summary>
         public static void ResetProgress()
         {
-            var old = Data;
-            data = new SaveData
-            {
-                volume = old.volume,
-                musicVolume = old.musicVolume,
-                sfxVolume = old.sfxVolume,
-                sensitivity = old.sensitivity,
-                fullscreen = old.fullscreen,
-                pixelSize = old.pixelSize,
-                settingsVersion = old.settingsVersion
-            };
+            data = new SaveData(Data);   // keeps only the settings
             Save();
         }
 

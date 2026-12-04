@@ -42,12 +42,22 @@ namespace TechLib
         }
     }
 
+    /// <summary>A multiple-choice question the patron asks after getting the book.</summary>
     [Serializable]
     public class FollowUp
     {
         public string Question;
         public string[] Choices;
         public int CorrectIndex;
+
+        public FollowUp() { }
+
+        public FollowUp(string question, string[] choices, int correctIndex)
+        {
+            Question = question;
+            Choices = choices;
+            CorrectIndex = correctIndex;
+        }
     }
 
     [Serializable]
@@ -61,13 +71,13 @@ namespace TechLib
         public FollowUp GetFollowUp(int index)
         {
             if (index <= 0 || index > ExtraFollowUps.Count)
-                return new FollowUp { Question = Question, Choices = Choices, CorrectIndex = CorrectIndex };
+                return new FollowUp(Question, Choices, CorrectIndex);
             return ExtraFollowUps[index - 1];
         }
 
         public TopicData Q(string question, string[] choices, int correct)
         {
-            ExtraFollowUps.Add(new FollowUp { Question = question, Choices = choices, CorrectIndex = correct });
+            ExtraFollowUps.Add(new FollowUp(question, choices, correct));
             return this;
         }
 
@@ -83,5 +93,21 @@ namespace TechLib
         public string Question;       // follow-up question from the patron
         public string[] Choices;
         public int CorrectIndex;
+
+        public TopicData() { }
+
+        /// <summary>A topic with its first follow-up question. The category and level are set by the database.</summary>
+        public TopicData(string id, string title, string[] requests, string bookText, string explanation,
+                         string question, string[] choices, int correctIndex)
+        {
+            Id = id;
+            Title = title;
+            Requests = requests;
+            BookText = bookText;
+            Explanation = explanation;
+            Question = question;
+            Choices = choices;
+            CorrectIndex = correctIndex;
+        }
     }
 }

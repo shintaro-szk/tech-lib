@@ -4,21 +4,12 @@ using UnityEngine;
 
 namespace TechLib
 {
-    public enum InteractKind { Shelf, Desk, Patron, Book, Terminal, Shop }
-
-    /// <summary>Put on a collider that the player can look at and press E on.</summary>
-    public class Interactable : MonoBehaviour
-    {
-        public InteractKind kind;
-        public Category category;
-    }
-
     /// <summary>
     /// A library visitor from the cast (PatronCast), built from pixel-textured blocks: a drawn face that blinks,
     /// real clothes, hair and props. It walks, waves, hops, idles in its own way, turns its head toward the
     /// player and shows a wooden name plate and a speech bubble.
     /// </summary>
-    public class PatronNPC : MonoBehaviour
+    public class PatronNPC : MonoBehaviour, IInteractable
     {
         public float walkSpeed = 2.0f;
 
@@ -39,6 +30,12 @@ namespace TechLib
 
         public Transform HandSlot { get; private set; }
 
+        // ---------- IInteractable: talk to the patron, or give the book ----------
+
+        public string Prompt(LibraryGame game) { return game.ServePrompt(); }
+
+        public void Use(LibraryGame game) { game.TryServe(); }
+
         // ---------- construction ----------
 
         public static PatronNPC Create(Transform parent, PatronCharacter character)
@@ -52,7 +49,6 @@ namespace TechLib
             col.center = new Vector3(0f, 0.95f, 0f);
             col.height = 1.9f;
             col.radius = 0.35f;
-            go.AddComponent<Interactable>().kind = InteractKind.Patron;
             return npc;
         }
 
@@ -74,7 +70,7 @@ namespace TechLib
             var mProp = Mat(c.PropColor);
             var mDark = Mat(PixelArt.Hex("1c1714"));
             bool sneakers = c.Top == TopStyle.Hoodie || c.Top == TopStyle.Shirt;
-            var mShoe = Mat(sneakers ? PixelArt.Hex("e6e2da") : c.Role == 0 ? PixelArt.Hex("141210") : PixelArt.Hex("3a2416"));
+            var mShoe = Mat(sneakers ? PixelArt.Hex("e6e2da") : c.Role == PatronRole.Student ? PixelArt.Hex("141210") : PixelArt.Hex("3a2416"));
 
             visual = new GameObject("Visual").transform;
             visual.SetParent(transform, false);
@@ -98,7 +94,7 @@ namespace TechLib
                     default:
                         // skirts: bare legs (students wear white socks)
                         Box("Leg", leg, new Vector3(0f, -LegLength * 0.5f, 0f), new Vector3(legW - 0.02f, LegLength, 0.14f), mSkin);
-                        if (c.Role == 0) Box("Sock", leg, new Vector3(0f, -0.66f, 0f), new Vector3(legW - 0.01f, 0.2f, 0.15f), Mat(PixelArt.Hex("eeeae2")));
+                        if (c.Role == PatronRole.Student) Box("Sock", leg, new Vector3(0f, -0.66f, 0f), new Vector3(legW - 0.01f, 0.2f, 0.15f), Mat(PixelArt.Hex("eeeae2")));
                         break;
                 }
                 Box("Shoe", leg, new Vector3(0f, -LegLength + 0.04f, 0.04f), new Vector3(legW + 0.01f, 0.08f, 0.26f), mShoe);
@@ -313,7 +309,7 @@ namespace TechLib
 
             if (c.Has(Prop.IdLace))
             {
-                var lace = Mat(c.Role == 3 ? PixelArt.Hex("2a7fd6") : PixelArt.Hex("8e2418"));
+                var lace = Mat(c.Role == PatronRole.Pro ? PixelArt.Hex("2a7fd6") : PixelArt.Hex("8e2418"));
                 var l1 = Box("Lace L", torso, new Vector3(-0.045f, 0.16f, fz + 0.004f), new Vector3(0.02f, 0.26f, 0.006f), lace);
                 l1.transform.localRotation = Quaternion.Euler(0f, 0f, -14f);
                 var l2 = Box("Lace R", torso, new Vector3(0.045f, 0.16f, fz + 0.004f), new Vector3(0.02f, 0.26f, 0.006f), lace);
@@ -554,10 +550,10 @@ namespace TechLib
             Quaternion armLTarget = carrying ? carryPose : Quaternion.Euler(0f, 0f, 5f);
             switch (character.Role)
             {
-                case 0: bounce = Mathf.Abs(Mathf.Sin(idleTime * 2.6f)) * 0.014f; break;
-                case 2: roll = Mathf.Sin(idleTime * 0.7f) * 5f; break;
-                case 1: yawWander = Mathf.Sin(idleTime * 0.45f) * 14f; break;
-                case 3:
+                case PatronRole.Student: bounce = Mathf.Abs(Mathf.Sin(idleTime * 2.6f)) * 0.014f; break;
+                case PatronRole.Teacher: roll = Mathf.Sin(idleTime * 0.7f) * 5f; break;
+                case PatronRole.Visitor: yawWander = Mathf.Sin(idleTime * 0.45f) * 14f; break;
+                case PatronRole.Pro:
                     if (gestureTime < 0f && idleTime > nextGesture && !carrying) gestureTime = 0f;
                     if (gestureTime >= 0f)
                     {

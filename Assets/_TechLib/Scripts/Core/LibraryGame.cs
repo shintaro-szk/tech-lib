@@ -11,10 +11,18 @@ namespace TechLib
     /// <summary>
     /// Drives the Library scene: builds the world, spawns patrons and runs the service loop
     /// request -> pick a physical book -> read it -> hand it over at the desk -> follow-up question ->
-    /// explanation -> next patron. There is deliberately no scoring.
+    /// explanation -> score summary -> next patron.
     /// </summary>
     public class LibraryGame : MonoBehaviour
     {
+        const float InteractRange = 3.2f;     // meters: how far E reaches
+        const float FallLimitY = -2f;         // below this the player fell out of the room
+        const float RoomHalfWidth = 8.3f;     // x limit before the player is brought back
+        const float RoomHalfDepth = 7.4f;     // z limit before the player is brought back
+
+        /// <summary>Raised when the player does something the tutorial waits for (event + delegate).</summary>
+        public event System.Action<Tutorial.Event> PlayerAction;
+
         LibraryWorld world;
         LibraryUI ui;
         FirstPersonController player;
@@ -42,7 +50,7 @@ namespace TechLib
         PatronProfile Profile { get { return PatronProfiles.All[Mathf.Clamp(Data.profileIndex, 0, PatronProfiles.All.Length - 1)]; } }
         // Look, gender and name all come from the same seed, so they stay together after save/resume.
         /// <summary>The cast member for this visit: the role comes from the save, the person steps with each patron.</summary>
-        PatronCharacter Character { get { return PatronCast.For(Mathf.Clamp(Data.profileIndex, 0, PatronProfiles.All.Length - 1), topicIndex, Data.cycle); } }
+        PatronCharacter Character { get { return PatronCast.For((PatronRole)Mathf.Clamp(Data.profileIndex, 0, PatronProfiles.All.Length - 1), topicIndex, Data.cycle); } }
         string PatronName { get { return Character.Name; } }
 
         // ---------- setup ----------
@@ -72,7 +80,18 @@ namespace TechLib
             tutorial.held = () => held;
             tutorial.canWalk = () => state == GameState.Walking || state == GameState.Arriving || state == GameState.Leaving;
             tutorial.patronAtDesk = () => patronAtDesk;
-            tutorial.phase = () => (int)phase;
+            tutorial.phase = () => phase;
+            PlayerAction += tutorial.Notify;   // the tutorial listens to the player's actions
+        }
+
+        void OnDestroy()
+        {
+            if (tutorial != null) PlayerAction -= tutorial.Notify;
+        }
+
+        void RaisePlayerAction(Tutorial.Event e)
+        {
+            if (PlayerAction != null) PlayerAction(e);
         }
 
         void Start()
@@ -80,7 +99,7 @@ namespace TechLib
             var d = Data;
             bool resuming = d.hasProgress;
             topicIndex = Mathf.Clamp(d.topicIndex, 0, TopicDatabase.All.Count - 1);
-            phase = (Phase)Mathf.Clamp(d.phase, 0, 3);
+            phase = (Phase)Mathf.Clamp(d.phase, (int)Phase.Request, (int)Phase.Summary);
             if (d.profileIndex < 0) NewPatronIdentity();
 
             BookObject heldBook;
@@ -164,7 +183,7 @@ namespace TechLib
         void CheckOutOfBounds()
         {
             Vector3 p = player.transform.position;
-            if (p.y < -2f || Mathf.Abs(p.x) > 8.3f || Mathf.Abs(p.z) > 7.4f)
+            if (p.y < FallLimitY || Mathf.Abs(p.x) > RoomHalfWidth || Mathf.Abs(p.z) > RoomHalfDepth)
             {
                 ReturnToDesk();
                 ui.Toast("You were brought back to the library.", 3f);
@@ -287,7 +306,7 @@ namespace TechLib
             {
                 topicIndex = 0;
                 Data.cycle++;
-                ui.Toast("You've helped with every topic in the library! A new round of patrons is on the way.", 5f);
+                ui.Toast("You have covered every topic in the library. A new round of patrons starts now.", 5f);
             }
             phase = Phase.Request;
             NewPatronIdentity();
@@ -383,14 +402,14 @@ namespace TechLib
                 return;
             }
 
-            Interactable target = Look();
-            SetHighlighted(target != null && target.kind == InteractKind.Book ? target.GetComponent<BookObject>() : null);
+            IInteractable target = Look();
+            SetHighlighted(target as BookObject);   // only a book can be highlighted
             // browser: the mouse is not locked yet (for example just after Resume): a click locks it again
             if (!TouchInput.Active && !Browser.PointerLocked && Application.isFocused)
                 ui.SetPrompt("<b>Click to look around</b>");
             else
                 ui.SetPrompt(CachedPrompt(target));
-            if (Pressed(kb, Key.E, TouchAction.Use) && target != null) Interact(target);
+            if (Pressed(kb, Key.E, TouchAction.Use) && target != null) target.Use(this);
         }
 
         /// <summary>True when the key was pressed this frame or the touch button was tapped.</summary>
@@ -411,27 +430,28 @@ namespace TechLib
         }
 
         /// <summary>The name of the interact control in prompts: the E key, or the USE button on touch screens.</summary>
-        static string UseKey { get { return TouchInput.Active ? "USE:" : "[E]"; } }
+        internal static string UseKey { get { return TouchInput.Active ? "USE:" : "[E]"; } }
 
-        Interactable Look()
+        /// <summary>The interactable under the crosshair, or null. The result is an interface reference.</summary>
+        IInteractable Look()
         {
             var camT = player.cameraTransform;
             RaycastHit hit;
-            if (Physics.Raycast(camT.position, camT.forward, out hit, 3.2f, ~0, QueryTriggerInteraction.Ignore))
-                return hit.collider.GetComponentInParent<Interactable>();
+            if (Physics.Raycast(camT.position, camT.forward, out hit, InteractRange, ~0, QueryTriggerInteraction.Ignore))
+                return hit.collider.GetComponentInParent<IInteractable>();
             return null;
         }
 
         bool CanServe { get { return patronAtDesk && phase == Phase.Request && state == GameState.Walking; } }
 
         // the prompt text is built again only when something in it changes (no new strings each frame)
-        Interactable promptTarget;
+        IInteractable promptTarget;
         BookObject promptHeld;
         bool promptTouch, promptCanServe, promptValid;
         int promptCoins;
         string promptText = "";
 
-        string CachedPrompt(Interactable t)
+        string CachedPrompt(IInteractable t)
         {
             bool touch = TouchInput.Active;
             bool canServe = CanServe;
@@ -443,55 +463,28 @@ namespace TechLib
             promptCanServe = canServe;
             promptCoins = Data.coins;
             promptValid = true;
-            promptText = PromptFor(t);
+            promptText = t == null ? "" : t.Prompt(this);
             return promptText;
         }
 
-        string PromptFor(Interactable t)
+        /// <summary>The desk and the patron share this prompt: talk first, then give the book.</summary>
+        internal string ServePrompt()
         {
-            if (t == null) return "";
-            switch (t.kind)
-            {
-                case InteractKind.Book:
-                    var book = t.GetComponent<BookObject>();
-                    return book != null ? "<b>" + book.Topic.Title + "</b>\n<size=75%>" + UseKey + " Pick up and read</size>" : "";
-                case InteractKind.Shelf:
-                    return "<size=80%>" + t.category.Label() + " shelf - look at a book to pick it up</size>";
-                case InteractKind.Terminal:
-                    return UseKey + " Search the library catalog";
-                case InteractKind.Shop:
-                    return UseKey + " Open the Library Shop  <size=75%>(" + Data.coins + " coins)</size>";
-                default:
-                    if (!CanServe) return "";
-                    return held != null ? UseKey + " Give \"" + held.Topic.Title + "\" to " + PatronName : UseKey + " Talk to " + PatronName;
-            }
+            if (!CanServe) return "";
+            if (held != null) return UseKey + " Give \"" + held.Topic.Title + "\" to " + PatronName;
+            return UseKey + " Talk to " + PatronName;
         }
 
-        void Interact(Interactable t)
+        /// <summary>E on the desk or the patron.</summary>
+        internal void TryServe()
         {
-            switch (t.kind)
+            if (!CanServe) return;
+            if (held == null)
             {
-                case InteractKind.Book:
-                    var book = t.GetComponent<BookObject>();
-                    if (book != null && book.AtHome) PickUp(book);
-                    break;
-                case InteractKind.Terminal:
-                    OpenCatalog();
-                    break;
-                case InteractKind.Shop:
-                    OpenShop();
-                    break;
-                case InteractKind.Desk:
-                case InteractKind.Patron:
-                    if (!CanServe) return;
-                    if (held == null)
-                    {
-                        ui.Toast("Find the right book on the shelves first.");
-                        tutorial.Notify(Tutorial.Event.TalkedToPatron);
-                    }
-                    else HandOver();
-                    break;
+                ui.Toast("Find the right book on the shelves first.");
+                RaisePlayerAction(Tutorial.Event.TalkedToPatron);
             }
+            else HandOver();
         }
 
         // ---------- books ----------
@@ -512,12 +505,12 @@ namespace TechLib
             SaveProgress();
         }
 
-        void PickUp(BookObject book)
+        internal void PickUp(BookObject book)
         {
             if (held != null) ReturnHeld();   // swap books
             AudioManager.Play(Sfx.Pickup);
             Hold(book, false);
-            tutorial.Notify(Tutorial.Event.PickedUpBook);
+            RaisePlayerAction(Tutorial.Event.PickedUpBook);
             SaveProgress();
             OpenReader(book.Topic, true);
         }
@@ -565,21 +558,21 @@ namespace TechLib
 
         // ---------- catalog / journal ----------
 
-        void OpenCatalog()
+        internal void OpenCatalog()
         {
-            tutorial.Notify(Tutorial.Event.OpenedCatalog);
+            RaisePlayerAction(Tutorial.Event.OpenedCatalog);
             state = GameState.Terminal;
             player.SetControl(false);
             ui.ShowCatalog(TopicDatabase.Search, t =>
             {
                 BookObject b;
                 bool found = world.Books.TryGetValue(t.Id, out b);
-                int row = found ? b.ShelfRow : 1;
-                string where = "Shelf: " + t.Category.Label() + ", " + (row == 1 ? "upper (eye-level) row" : "lower row");
+                int row = found ? b.ShelfRow : BookObject.UpperRow;
+                string where = "Shelf: " + t.Category.Label() + ", " + (row == BookObject.UpperRow ? "upper (eye-level) row" : "lower row");
                 if (found && Data.ownedUpgrades.Contains(Upgrades.CatalogPro))
                 {
-                    int slot = Mathf.RoundToInt((b.HomeLocalPos.x + 1.4f) / 0.7f) + 1;
-                    where += "  <color=#9fffb0>book " + slot + " of 5 from the left</color>";
+                    int slot = Mathf.RoundToInt((b.HomeLocalPos.x - LibraryWorld.FirstSlotX) / LibraryWorld.SlotSpacing) + 1;
+                    where += "  <color=#9fffb0>book " + slot + " of " + LibraryWorld.BooksPerRow + " from the left</color>";
                 }
                 return where;
             }, CloseModal);
@@ -611,17 +604,17 @@ namespace TechLib
                 PutCurrentBookOnDesk(false);
                 phase = Phase.FollowUp;
                 SaveProgress();
-                tutorial.Notify(Tutorial.Event.HandedOver);
+                RaisePlayerAction(Tutorial.Event.HandedOver);
                 ui.HideRequest();
-                patron.SetBubble("Perfect!");
+                patron.SetBubble(Character.RightBook);
                 OpenFollowUp();
             }
             else
             {
                 score.WrongBook();
                 AudioManager.Play(Sfx.Wrong, 0.6f);
-                patron.SetBubble("Hmm, not this one...");
-                ui.Toast("\"" + held.Topic.Title + "\"? That's not quite what I asked for. Could you check again?", 4f);
+                patron.SetBubble("Hmm, not this one.");
+                ui.Toast("\"" + held.Topic.Title + "\"? That's not the one I need. Can you look again?", 4f);
                 ReturnHeld();
             }
         }
@@ -630,7 +623,7 @@ namespace TechLib
         {
             state = GameState.FollowUp;
             player.SetControl(false);
-            patron.SetBubble("One question...");
+            patron.SetBubble("Can I ask you something?");
             ui.HideRequest();
             ui.ShowFollowUp(PatronName, Current.GetFollowUp(Data.followUpIndex), () =>
             {
@@ -649,7 +642,7 @@ namespace TechLib
         {
             state = GameState.Explanation;
             player.SetControl(false);
-            patron.SetBubble("That makes sense!");
+            patron.SetBubble(Character.GotIt);
             ui.ShowExplanation(Current, CompleteService);
         }
 
@@ -680,7 +673,7 @@ namespace TechLib
         {
             state = GameState.Summary;
             player.SetControl(false);
-            patron.SetBubble("Thanks a lot!");
+            patron.SetBubble(Character.Happy);
             ui.ShowSummary(string.IsNullOrEmpty(title) ? "Service Complete" : title, lines, () =>
             {
                 tutorial.ServiceComplete();
@@ -690,7 +683,7 @@ namespace TechLib
 
         // ---------- shop ----------
 
-        void OpenShop()
+        internal void OpenShop()
         {
             bool fromPause = state == GameState.Paused;
             if (!fromPause) { state = GameState.Shop; player.SetControl(false); }

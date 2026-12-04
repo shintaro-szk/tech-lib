@@ -23,7 +23,7 @@ namespace TechLib
             board.localRotation = Quaternion.Euler(0f, 180f, 0f);   // readable side (local -z) faces the room
 
             var frame = BoxTex("Frame", board, new Vector3(0f, 0f, 0.02f), new Vector3(1.5f, 1.2f, 0.06f), PixelArt.WoodPanel, Color.white, Vector2.one, true);
-            frame.AddComponent<Interactable>().kind = InteractKind.Shop;
+            frame.AddComponent<ShopBoard>();
             Box("Cork", board, new Vector3(0f, 0f, -0.015f), new Vector3(1.32f, 1.02f, 0.01f), new Color(0.72f, 0.5f, 0.3f), false);
             var header = Box("Header", board, new Vector3(0f, 0.42f, -0.025f), new Vector3(1.2f, 0.22f, 0.01f), Color.white, false);
             header.GetComponent<Renderer>().sharedMaterial = MakeEmissive(PixelArt.Gold, 0.4f);
@@ -34,8 +34,8 @@ namespace TechLib
             // pinned notes
             Box("Note", board, new Vector3(-0.35f, 0.02f, -0.025f), new Vector3(0.45f, 0.4f, 0.01f), new Color(0.98f, 0.95f, 0.75f), false).transform.localRotation = Quaternion.Euler(0f, 0f, 4f);
             Box("Note", board, new Vector3(0.33f, -0.05f, -0.025f), new Vector3(0.45f, 0.45f, 0.01f), new Color(0.8f, 0.92f, 0.98f), false).transform.localRotation = Quaternion.Euler(0f, 0f, -3f);
-            Text3D(board, "Spend coins on\nupgrades!", new Vector3(-0.35f, 0.02f, -0.035f), Quaternion.Euler(0f, 0f, 4f), new Vector2(0.4f, 0.35f), 0.6f, new Color(0.2f, 0.15f, 0.1f));
-            Text3D(board, "Cats!\nFish!\nFireplace!", new Vector3(0.33f, -0.05f, -0.035f), Quaternion.Euler(0f, 0f, -3f), new Vector2(0.4f, 0.4f), 0.6f, new Color(0.1f, 0.2f, 0.35f));
+            Text3D(board, "Spend your\ncoins here", new Vector3(-0.35f, 0.02f, -0.035f), Quaternion.Euler(0f, 0f, 4f), new Vector2(0.4f, 0.35f), 0.6f, new Color(0.2f, 0.15f, 0.1f));
+            Text3D(board, "New: a cat,\nfish and a\nfireplace", new Vector3(0.33f, -0.05f, -0.035f), Quaternion.Euler(0f, 0f, -3f), new Vector2(0.4f, 0.4f), 0.6f, new Color(0.1f, 0.2f, 0.35f));
             Text3D(board, "<size=70%>[E] browse</size>", new Vector3(0f, -0.43f, -0.035f), Quaternion.identity, new Vector2(1f, 0.15f), 0.8f, new Color(0.2f, 0.12f, 0.05f));
         }
 
@@ -50,12 +50,10 @@ namespace TechLib
             upgradeRoot.SetParent(root, false);
             var owned = d.ownedUpgrades;
 
-            // wall theme
-            // wall theme: tints over the plaster pixel texture
+            // wall theme: a tint over the plaster pixel texture. "as" gives null when the id is not a ThemeUpgrade.
             Color wall = defaultWallColor;
-            if (d.activeTheme == Upgrades.ThemeMint) wall = new Color(0.72f, 0.95f, 0.8f);
-            else if (d.activeTheme == Upgrades.ThemeLavender) wall = new Color(0.88f, 0.78f, 1f);
-            else if (d.activeTheme == Upgrades.ThemeNavy) wall = new Color(0.38f, 0.45f, 0.72f);
+            var theme = Upgrades.Find(d.activeTheme) as ThemeUpgrade;
+            if (theme != null) wall = theme.WallColor;
             foreach (var wm in wallMaterials) if (wm != null) wm.color = wall;
 
             // rug
@@ -107,9 +105,9 @@ namespace TechLib
             if (owned.Contains(Upgrades.MorePosters))
             {
                 BuildPoster(new Vector3(-7.95f, 1.8f, -2.4f), -90f, "Have you tried\nturning it\noff and on\nagain?", new Color(0.85f, 0.5f, 0.15f), upgradeRoot);
-                BuildPoster(new Vector3(-7.95f, 1.8f, 2.4f), -90f, "SELECT *\nFROM\nknowledge;", new Color(0.15f, 0.5f, 0.6f), upgradeRoot);
-                BuildPoster(new Vector3(7.95f, 1.8f, -2.4f), 90f, "while (alive)\n{\n  learn();\n}", new Color(0.3f, 0.3f, 0.35f), upgradeRoot);
-                BuildPoster(new Vector3(7.95f, 1.8f, 2.4f), 90f, "Stay\ncurious.", new Color(0.6f, 0.2f, 0.45f), upgradeRoot);
+                BuildPoster(new Vector3(-7.95f, 1.8f, 2.4f), -90f, "SELECT *\nFROM books\nWHERE due\n< NOW();", new Color(0.15f, 0.5f, 0.6f), upgradeRoot);
+                BuildPoster(new Vector3(7.95f, 1.8f, -2.4f), 90f, "// TODO:\nreturn\nthis book", new Color(0.3f, 0.3f, 0.35f), upgradeRoot);
+                BuildPoster(new Vector3(7.95f, 1.8f, 2.4f), 90f, "Did you\nsave your\nwork?", new Color(0.6f, 0.2f, 0.45f), upgradeRoot);
             }
             if (owned.Contains(Upgrades.Fireplace)) BuildFireplace(new Vector3(-5.9f, 0f, 6.72f));
             if (owned.Contains(Upgrades.Aquarium)) BuildAquarium(new Vector3(5.9f, 0f, 6.65f));
@@ -236,7 +234,19 @@ namespace TechLib
         }
     }
 
-    public class FireFlicker : MonoBehaviour
+    /// <summary>
+    /// Base class for the small looping animations of the upgrades. Update is the same for all of them;
+    /// each derived class overrides Animate to move its own parts.
+    /// </summary>
+    public class IdleAnimation : MonoBehaviour
+    {
+        protected virtual void Update() { Animate(Time.time); }
+
+        /// <summary>Moves the parts for this moment. t is the game time in seconds.</summary>
+        protected virtual void Animate(float t) { }
+    }
+
+    public class FireFlicker : IdleAnimation
     {
         public Transform[] flames;
         public Light fireLight;
@@ -250,9 +260,8 @@ namespace TechLib
             for (int i = 0; i < flames.Length; i++) baseScales[i] = flames[i].localScale;
         }
 
-        void Update()
+        protected override void Animate(float t)
         {
-            float t = Time.time;
             for (int i = 0; i < flames.Length; i++)
             {
                 float n = Mathf.PerlinNoise(t * 3f + i * 10f, i);
@@ -262,15 +271,15 @@ namespace TechLib
         }
     }
 
-    public class FishSwim : MonoBehaviour
+    public class FishSwim : IdleAnimation
     {
         public Vector3 center;
         public float speed = 0.5f;
         public float phase;
 
-        void Update()
+        protected override void Animate(float time)
         {
-            float t = Time.time * speed + phase;
+            float t = time * speed + phase;
             float x = Mathf.Sin(t) * 0.6f;
             float dir = Mathf.Cos(t);
             transform.localPosition = center + new Vector3(x, Mathf.Sin(t * 2.3f) * 0.04f, 0f);
@@ -278,13 +287,12 @@ namespace TechLib
         }
     }
 
-    public class CatIdle : MonoBehaviour
+    public class CatIdle : IdleAnimation
     {
         public Transform body, tail;
 
-        void Update()
+        protected override void Animate(float t)
         {
-            float t = Time.time;
             if (body != null) body.localScale = new Vector3(1f, 1f + Mathf.Sin(t * 1.6f) * 0.04f, 1f);
             if (tail != null) tail.localRotation = Quaternion.Euler(0f, Mathf.Sin(t * 2.2f) * 25f, 0f);
         }

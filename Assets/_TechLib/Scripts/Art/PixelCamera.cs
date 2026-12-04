@@ -77,7 +77,7 @@ namespace TechLib
             Resize();
         }
 
-        static int Mode { get { return Mathf.Clamp(SaveSystem.Data.pixelSize, 1, 3); } }
+        static int Mode { get { return Mathf.Clamp(SaveSystem.Data.pixelSize, (int)PixelStyle.Off, (int)PixelStyle.Retro); } }
 
         /// <summary>Off only: lowers the render size a little when frames are slow, and raises it when they are fast.</summary>
         void AdaptQuality()
@@ -104,7 +104,7 @@ namespace TechLib
             int W = Mathf.Max(1, Screen.width), H = Mathf.Max(1, Screen.height);
             int rw, rh, k, msaa;
             FilterMode filter;
-            if (mode == 1)
+            if (mode == (int)PixelStyle.Off)
             {
                 int maxHeight = TouchScreen ? TouchMaxHeight : DesktopMaxHeight;
                 float scale = Mathf.Min(1f, maxHeight / (float)H) * quality;

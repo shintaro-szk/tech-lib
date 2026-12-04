@@ -23,6 +23,8 @@ namespace TechLib
         GameObject pauseButton;
         bool touchLayout;
         const float ScorePanelWidth = 360f;   // BuildScoreHud
+        const int MinQueryLength = 2;         // the catalog searches from two letters
+        const int MaxCatalogResults = 7;      // the catalog shows at most this many books
 
         TextMeshProUGUI tutorialHeader;
         GameObject tutorialTab;
@@ -429,7 +431,7 @@ namespace TechLib
                         AudioManager.Play(Sfx.Wrong, 0.7f);
                         if (onWrong != null) onWrong();
                         btn.interactable = false;
-                        feedback.text = "Hmm, not quite. Think about what the book said and try again.";
+                        feedback.text = "Not quite. Check what the book said and try again.";
                     }
                 }, 70f, 30f);
             }
@@ -485,9 +487,9 @@ namespace TechLib
             Action<string> refresh = query =>
             {
                 for (int i = results.childCount - 1; i >= 0; i--) Destroy(results.GetChild(i).gameObject);
-                if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2)
+                if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < MinQueryLength)
                 {
-                    UIKit.MakeText(results, "Results will appear here.", 28f, UIKit.MutedColor, TextAlignmentOptions.Left);
+                    UIKit.MakeText(results, "Type at least two letters.", 28f, UIKit.MutedColor, TextAlignmentOptions.Left);
                     return;
                 }
                 var found = search(query);
@@ -496,13 +498,13 @@ namespace TechLib
                     UIKit.MakeText(results, "No books found. Try a different word.", 28f, UIKit.MutedColor, TextAlignmentOptions.Left);
                     return;
                 }
-                for (int i = 0; i < found.Count && i < 7; i++)
+                for (int i = 0; i < found.Count && i < MaxCatalogResults; i++)
                 {
                     UIKit.MakeText(results, "<b>" + found[i].Title + "</b>\n<size=80%><color=#f2b84b>" + location(found[i]) + "</color></size>", 30f, UIKit.TextColor, TextAlignmentOptions.Left);
                 }
             };
 
-            var input = UIKit.MakeInputField(p, "Search topics...", v => refresh(v));
+            var input = UIKit.MakeInputField(p, "Search topics", v => refresh(v));
             input.transform.SetSiblingIndex(resultsBox.GetSiblingIndex());   // hint, [input], results
             refresh("");
             UIKit.MakeButton(p, "Close", onClose, 64f, 30f);

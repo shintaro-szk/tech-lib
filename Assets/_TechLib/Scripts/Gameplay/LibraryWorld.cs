@@ -33,6 +33,10 @@ namespace TechLib
         static readonly Category[] rightShelves = { Category.ProgrammingLanguages, Category.Networking, Category.ITChallenge };
         static readonly float[] shelfZ = { -4.8f, 0f, 4.8f };
         const float BookW = 0.13f, BookH = 0.42f, BookD = 0.3f;
+        public const int BooksPerRow = 5;          // real books on each LEVELS row
+        public const float FirstSlotX = -1.4f;     // x of the left book on a row
+        public const float SlotSpacing = 0.7f;     // distance between two books
+        const int BoardCount = 5;                  // boards in each bookcase
 
         // ---------- material / primitive helpers ----------
 
@@ -444,7 +448,7 @@ namespace TechLib
             deskRoot.SetParent(root, false);
 
             var desk = BoxTex("Desk Body", deskRoot, new Vector3(0f, 0.5f, 0f), new Vector3(3.4f, 1f, 0.9f), PixelArt.WoodPanel, Color.white, new Vector2(4f, 1f), true);
-            desk.AddComponent<Interactable>().kind = InteractKind.Desk;
+            desk.AddComponent<DeskCounter>();
             if (TryModel("Desk", deskRoot, Vector3.zero, Quaternion.identity) != null)
                 desk.GetComponent<Renderer>().enabled = false;
             else
@@ -461,7 +465,7 @@ namespace TechLib
 
             // catalog terminal
             var monitor = Box("Catalog Terminal", deskRoot, new Vector3(-1.0f, 1.38f, -0.1f), new Vector3(0.72f, 0.48f, 0.06f), new Color(0.06f, 0.08f, 0.12f));
-            monitor.AddComponent<Interactable>().kind = InteractKind.Terminal;
+            monitor.AddComponent<CatalogTerminal>();
             TerminalAnchor = monitor.transform;
             var screen = Box("Screen", deskRoot, new Vector3(-1.0f, 1.38f, -0.135f), new Vector3(0.64f, 0.4f, 0.01f), Color.black, false);
             screen.GetComponent<Renderer>().sharedMaterial = MakeEmissive(new Color(0.1f, 0.45f, 0.55f), 1.2f);
@@ -512,9 +516,7 @@ namespace TechLib
             // Local +z points into the wall; books and spines face local -z (the room).
             // Tall carved bookcase (floor to near the ceiling) like the branding art.
             var body = BoxTex("Body", shelf, new Vector3(0f, 1.6f, 0.05f), new Vector3(3.6f, 3.2f, 0.5f), PixelArt.WoodPanel, new Color(0.8f, 0.7f, 0.65f), new Vector2(4f, 4f), true);
-            var inter = body.AddComponent<Interactable>();
-            inter.kind = InteractKind.Shelf;
-            inter.category = category;
+            body.AddComponent<ShelfSign>().category = category;
             foreach (float sx in new[] { -1.84f, 1.84f })
             {
                 BoxTex("Pillar", shelf, new Vector3(sx, 1.62f, -0.14f), new Vector3(0.14f, 3.24f, 0.66f), PixelArt.WoodPanel, Color.white, new Vector2(1f, 6f));
@@ -525,9 +527,9 @@ namespace TechLib
             BoxTex("Plinth", shelf, new Vector3(0f, 0.04f, -0.14f), new Vector3(3.7f, 0.08f, 0.66f), PixelArt.Planks, new Color(0.6f, 0.5f, 0.4f), new Vector2(4f, 1f));
 
             var topics = TopicDatabase.ByCategory(category);
-            float[] slots = { -1.4f, -0.7f, 0f, 0.7f, 1.4f };
+            float[] slots = { FirstSlotX, -0.7f, 0f, 0.7f, 1.4f };   // BooksPerRow slots, SlotSpacing apart
 
-            for (int row = 0; row < 5; row++)
+            for (int row = 0; row < BoardCount; row++)
             {
                 float y = 0.35f + row * 0.6f;
                 BoxTex("Board", shelf, new Vector3(0f, y - 0.28f, -0.14f), new Vector3(3.6f, 0.05f, 0.62f), PixelArt.Planks, Color.white, new Vector2(4f, 1f));
@@ -543,7 +545,7 @@ namespace TechLib
                     {
                         int ti = firstTopic + i;
                         if (ti < topics.Count)
-                            BuildBook(topics[ti], shelf, new Vector3(slots[i], y - 0.25f + BookH * 0.5f, -0.34f), row == 2 ? 1 : 2);
+                            BuildBook(topics[ti], shelf, new Vector3(slots[i], y - 0.25f + BookH * 0.5f, -0.34f), row == 2 ? BookObject.UpperRow : BookObject.LowerRow);
                     }
                 if (topicRow)
                 {
@@ -595,7 +597,6 @@ namespace TechLib
             spine.textWrappingMode = TextWrappingModes.Normal;
             spine.fontStyle = FontStyles.Bold;
 
-            go.AddComponent<Interactable>().kind = InteractKind.Book;
             var book = go.AddComponent<BookObject>();
             book.Band = band.GetComponent<Renderer>();
             book.BandNormal = bandNormal;
@@ -663,7 +664,7 @@ namespace TechLib
             // Posters: readable side faces local -z, so front-wall posters use 0 and back-wall posters 180.
             BuildPoster(new Vector3(-4.2f, 1.9f, 6.94f), 0f, "CTRL + S\n<size=55%>Save early, save often</size>", new Color(0.2f, 0.45f, 0.75f));
             BuildPoster(new Vector3(4.2f, 1.9f, 6.94f), 0f, "There's no place\nlike 127.0.0.1", new Color(0.65f, 0.25f, 0.3f));
-            BuildPoster(new Vector3(-1.2f, 2.1f, -6.94f), 180f, "Think.\nCode.\nTest.\nRepeat.", new Color(0.2f, 0.55f, 0.35f));
+            BuildPoster(new Vector3(-1.2f, 2.1f, -6.94f), 180f, "Comment\nyour\ncode.", new Color(0.2f, 0.55f, 0.35f));
             BuildPoster(new Vector3(1.2f, 2.1f, -6.94f), 180f, "8 bits\n= 1 byte", new Color(0.55f, 0.35f, 0.7f));
 
             BuildShopBoard();

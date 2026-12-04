@@ -161,7 +161,7 @@ namespace TechLib
 
             string status = d.hasProgress
                 ? Ranks.For(d.totalScore).Title + "   |   " + d.totalScore.ToString("N0") + " points   |   " + d.coins + " coins   |   Topics learned " + d.learnedIds.Count + " / " + TopicDatabase.All.Count + "   |   Start continues where you left off"
-                : "A new librarian! Press Start to meet your first patron.";
+                : "No save yet. Press Start to meet your first patron.";
             var info = UIKit.MakeText(canvas.transform, status, 26f, UIKit.TextColor);
             info.rectTransform.anchorMin = new Vector2(0f, 0.03f);
             info.rectTransform.anchorMax = new Vector2(1f, 0.1f);
@@ -273,7 +273,7 @@ namespace TechLib
                 var bytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password ?? ""));
                 var sb = new System.Text.StringBuilder(64);
                 foreach (var b in bytes) sb.Append(b.ToString("x2"));
-                return sb.ToString() == AdminPasswordHash;
+                return string.Equals(sb.ToString(), AdminPasswordHash, System.StringComparison.OrdinalIgnoreCase);
             }
         }
 
@@ -449,11 +449,11 @@ namespace TechLib
             var pageText = UIKit.MakeScrollArea(page.rectTransform, 0f);
             UIKit.Stretch((RectTransform)pageText.parent.parent, 30f);
             var body = UIKit.MakeText(pageText,
-                "<b>Tech Library</b> is a first-person educational simulation.\n\n" +
+                "<b>Tech Library</b> is a first-person game about running a library of IT books.\n\n" +
                 "You are the librarian of an IT library. Patrons walk up to your desk and ask about an IT topic. " +
-                "Browse the shelves, read the right book, hand it over, answer the patron's question and read the short explanation that follows.\n\n" +
+                "Find the book on the shelves and give it to them. Then they ask you a question about it, and a short explanation follows.\n\n" +
                 "Earn points and coins for every patron: bonuses for the right book and answer on the first try, for speed and for perfect streaks. Mistakes never cost points. " +
-                "Spend coins on library upgrades, collect badges and climb the ranks from Intern to IT Sage.\n\n" +
+                "Coins buy upgrades for the library. Badges and ranks (from Intern up to IT Sage) show how far you got.\n\n" +
                 "<b>Controls:</b> WASD move | Mouse look | Space jump | E pick up / interact | R read | Q put back | J journal | 1 tutorial card | 2 skip tutorial | Esc or P pause\n" +
                 "<b>Touch:</b> left stick move | swipe right side to look | USE, JUMP, READ, PUT BACK, JOURNAL and PAUSE buttons\n\n" +
                 "<b>Source code:</b> github.com/shintaro-szk/tech-lib (MIT License)\n" +

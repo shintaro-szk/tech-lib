@@ -741,12 +741,31 @@ namespace TechLib
         }
     }
 
+    /// <summary>The pixel look. The number is the saved pixelSize: screen pixels per rendered pixel.</summary>
+    public enum PixelStyle { Off = 1, Soft = 2, Retro = 3 }
+
     /// <summary>Settings controls shared by the main menu and the pause menu.</summary>
     public static class SettingsUI
     {
         static string PixelLabel(int size)
         {
-            return "Pixel style: " + (size == 3 ? "Retro" : size == 1 ? "Off" : "Soft");
+            switch ((PixelStyle)size)
+            {
+                case PixelStyle.Retro: return "Pixel style: Retro";
+                case PixelStyle.Off: return "Pixel style: Off";
+                default: return "Pixel style: Soft";
+            }
+        }
+
+        /// <summary>Off, then Soft, then Retro, then Off again.</summary>
+        static int NextPixelSize(int size)
+        {
+            switch ((PixelStyle)size)
+            {
+                case PixelStyle.Off: return (int)PixelStyle.Soft;
+                case PixelStyle.Soft: return (int)PixelStyle.Retro;
+                default: return (int)PixelStyle.Off;
+            }
         }
 
         static string SensitivityLabel(float value)
@@ -790,8 +809,7 @@ namespace TechLib
             Button px = null;
             px = UIKit.MakeButton(list, PixelLabel(data.pixelSize), () =>
             {
-                // cycle Off (1) -> Soft (2) -> Retro (3) -> Off
-                data.pixelSize = data.pixelSize == 1 ? 2 : data.pixelSize == 2 ? 3 : 1;
+                data.pixelSize = NextPixelSize(data.pixelSize);
                 UIKit.SetLabel(px, PixelLabel(data.pixelSize));
                 SaveSystem.Save();
             }, 64f, 30f);
