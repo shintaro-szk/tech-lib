@@ -4,17 +4,6 @@ using UnityEngine.UI;
 
 namespace TechLib
 {
-    /// <summary>
-    /// Renders the 3D view into a texture and shows it full-screen while the UI stays crisp on top.
-    /// The look comes from Settings (SaveData.pixelSize: 1 off, 2 soft, 3 retro).
-    ///
-    /// Off:   smooth image. The render height has a limit (1080 on desktop, 720 on touch screens), and an
-    ///        automatic quality factor (0.8 to 1) lowers the render size a little when frames are slow.
-    /// Soft:  pixel art at about 540 lines. Retro: about 300 lines.
-    ///        The pixel size is a whole number of screen pixels (k x k) and never changes during play,
-    ///        so every pixel has the same size on every screen and in every frame.
-    /// Anti-aliasing (MSAA) stops thin objects such as book spines from flickering when the view moves.
-    /// </summary>
     [RequireComponent(typeof(Camera))]
     public class PixelCamera : MonoBehaviour
     {
@@ -42,10 +31,8 @@ namespace TechLib
         void Start()
         {
             cam = GetComponent<Camera>();
-            cam.allowMSAA = true;   // the sample count comes from the render texture (see Resize)
+            cam.allowMSAA = true;
 
-            // A camera that draws nothing straight to the display, so Unity always has a camera
-            // rendering to Display 1 (prevents the "No cameras rendering" overlay).
             var sc = new GameObject("Screen Camera");
             screenCam = sc.AddComponent<Camera>();
             screenCam.cullingMask = 0;
@@ -64,7 +51,7 @@ namespace TechLib
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             scaler.scaleFactor = 1f;
             var watcher = canvas.GetComponent<UIScaleWatcher>();
-            if (watcher != null) Destroy(watcher);   // this canvas works in real screen pixels
+            if (watcher != null) Destroy(watcher);
             viewRect = UIKit.MakeRect(canvas.transform, "View");
             view = viewRect.gameObject.AddComponent<RawImage>();
             view.raycastTarget = false;
@@ -79,11 +66,9 @@ namespace TechLib
 
         static int Mode { get { return Mathf.Clamp(SaveSystem.Data.pixelSize, (int)PixelStyle.Off, (int)PixelStyle.Retro); } }
 
-        /// <summary>Off only: lowers the render size a little when frames are slow, and raises it when they are fast.</summary>
         void AdaptQuality()
         {
             if (Mode != 1) { quality = 1f; sampleTime = 0f; sampleFrames = 0; return; }
-            // a paused game (time scale 0) still renders; only skip very long frames such as loading
             float dt = Time.unscaledDeltaTime;
             if (dt > 0.5f) return;
             sampleTime += dt;
@@ -110,7 +95,7 @@ namespace TechLib
                 float scale = Mathf.Min(1f, maxHeight / (float)H) * quality;
                 rw = Mathf.Max(160, Mathf.RoundToInt(W * scale));
                 rh = Mathf.Max(90, Mathf.RoundToInt(H * scale));
-                k = 0;   // stretched to the screen
+                k = 0;
                 filter = FilterMode.Bilinear;
                 msaa = TouchScreen ? 1 : 2;
             }
@@ -152,7 +137,6 @@ namespace TechLib
             }
             else
             {
-                // exactly k x k screen pixels per render pixel, from the bottom-left corner (the extra edge is off-screen)
                 viewRect.anchorMin = viewRect.anchorMax = Vector2.zero;
                 viewRect.pivot = Vector2.zero;
                 viewRect.anchoredPosition = Vector2.zero;

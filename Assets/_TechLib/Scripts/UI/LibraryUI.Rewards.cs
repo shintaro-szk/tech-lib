@@ -6,7 +6,6 @@ using UnityEngine.UI;
 
 namespace TechLib
 {
-    /// <summary>Score HUD, service summary, rank-up banner, shop and badges.</summary>
     public partial class LibraryUI
     {
         TextMeshProUGUI rankText, scoreText, coinText, streakText;
@@ -56,7 +55,6 @@ namespace TechLib
             coin.rectTransform.anchoredPosition = new Vector2(16f, 0f);
             streakText = UIKit.MakeText(panel.transform, "", 24f, PixelArt.Flame, TextAlignmentOptions.Left);
 
-            // "Achievement Unlocked!" banner (wood bar with a trophy), on its own canvas above the modal overlay
             var bannerCanvas = UIKit.MakeCanvas("Banner", 40);
             bannerCanvas.transform.SetParent(transform, false);
             Destroy(bannerCanvas.GetComponent<GraphicRaycaster>());
@@ -86,7 +84,6 @@ namespace TechLib
             bannerRoot.SetActive(false);
         }
 
-        /// <summary>Updates the score HUD; numbers count up when they increase.</summary>
         public void SetScore(SaveData d, bool animate)
         {
             var rank = Ranks.For(d.totalScore);
@@ -149,11 +146,10 @@ namespace TechLib
             bannerRoot.SetActive(false);
         }
 
-        /// <summary>Points breakdown after a patron. Lines are "label|value" (see ScoreSystem).</summary>
         public void ShowSummary(string title, System.Collections.Generic.List<string> lines, Action onContinue)
         {
             var board = Modal.Open(title, 900f, 820f);
-            var p = UIKit.MakeScrollArea(board, 6f);   // the rows scroll on a short screen, so the text keeps its size
+            var p = UIKit.MakeScrollArea(board, 6f);
             foreach (string text in lines)
             {
                 SummaryLine line = SummaryLine.Parse(text);
@@ -204,7 +200,6 @@ namespace TechLib
         {
             var p = Modal.Open("Library Shop", 1150f, 940f);
             UIKit.MakeText(p, "You have <color=#ffd24d>" + d.coins.ToString("N0") + " coins</color>. Serve patrons to earn more.", 30f, UIKit.MutedColor);
-            // the items scroll on a short screen, so the text keeps its full size
             var list = UIKit.MakeScrollArea(p, 12f);
             foreach (var u in Upgrades.All)
             {
@@ -213,7 +208,7 @@ namespace TechLib
                 bool active = u.IsTheme && d.activeTheme == u.Id;
                 var row = UIKit.MakeRow(list, 86f, 16f);
                 var info = UIKit.MakeText(row, "<b>" + u.Name + "</b>\n<size=80%><color=#c9a66a>" + u.Description + "</color></size>", 32f, UIKit.TextColor, TextAlignmentOptions.Left);
-                info.enableAutoSizing = true;   // a long description gets a little smaller instead of spilling out of its row
+                info.enableAutoSizing = true;
                 info.fontSizeMin = 24f;
                 info.fontSizeMax = 32f;
                 info.gameObject.AddComponent<LayoutElement>().flexibleWidth = 3f;
@@ -225,7 +220,6 @@ namespace TechLib
                 var btn = UIKit.MakeButton(row, label, () =>
                 {
                     string msg = buy(up);
-                    // build the shop again with the new coins, at the same scroll position
                     var sr = list.GetComponentInParent<ScrollRect>();
                     float scroll = sr != null ? sr.verticalNormalizedPosition : 1f;
                     ShowShop(SaveSystem.Data, buy, onClose, scroll);
@@ -233,14 +227,13 @@ namespace TechLib
                 }, 64f, 28f);
                 var btnLe = btn.gameObject.GetComponent<LayoutElement>();
                 btnLe.flexibleWidth = 1f;
-                btnLe.minWidth = 190f;   // "120 coins" stays on one line next to a long description
+                btnLe.minWidth = 190f;
                 btn.interactable = !(owned && !u.IsTheme) && (owned || d.coins >= u.Price);
             }
             UIKit.MakeButton(p, "Close", onClose, 64f, 30f);
             if (scrollTo < 1f) StartCoroutine(RestoreScroll(list, scrollTo));
         }
 
-        /// <summary>Puts a rebuilt list back at its old scroll position (after its layout is done).</summary>
         static IEnumerator RestoreScroll(RectTransform list, float position)
         {
             yield return null;
@@ -259,7 +252,6 @@ namespace TechLib
                 "\nPerfect " + d.perfectCount + "   |   Best streak " + d.bestStreak + "   |   Badges " + d.unlockedBadges.Count + " / " + Achievements.All.Count,
                 28f, UIKit.MutedColor);
 
-            // two wide columns of badges that scroll on a short screen, so the text keeps its full size
             var list = UIKit.MakeScrollArea(p, 0f);
             var grid = UIKit.MakeRect(list, "Grid");
             var g = grid.gameObject.AddComponent<GridLayoutGroup>();
@@ -275,8 +267,8 @@ namespace TechLib
                 var t = UIKit.MakeText(cell.transform,
                     (got ? "<color=#3a2210>" : "<color=#d2b88c>(locked) ") + a.Title + "</color>\n<size=85%><color=" + (got ? "#6e4220" : "#b49a74") + ">" + a.Description + "</color></size>",
                     30f, UIKit.TextColor, TextAlignmentOptions.Left);
-                t.fontSharedMaterial = UIKit.CleanFontMaterial;   // dark ink on parchment/troughs: no outline
-                t.enableAutoSizing = true;                         // a long description gets a little smaller instead of overflowing
+                t.fontSharedMaterial = UIKit.CleanFontMaterial;
+                t.enableAutoSizing = true;
                 t.fontSizeMin = 22f;
                 t.fontSizeMax = 30f;
                 UIKit.Stretch(t.rectTransform, 18f);

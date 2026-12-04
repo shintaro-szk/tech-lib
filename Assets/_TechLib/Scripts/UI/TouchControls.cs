@@ -7,31 +7,21 @@ using UnityEngine.UI;
 
 namespace TechLib
 {
-    /// <summary>Actions that the on-screen touch buttons can send.</summary>
     public enum TouchAction { Use, Jump, Read, PutBack, Journal, Pause }
 
-    /// <summary>
-    /// Touch input that the game reads, next to the keyboard and the mouse.
-    /// TouchControls writes it. The player controller and LibraryGame read it.
-    /// </summary>
     public static class TouchInput
     {
-        /// <summary>A button press is valid for this many frames. Then it expires.</summary>
         const int PressLifetimeFrames = 2;
 
         static Vector2 look;
         static readonly Dictionary<TouchAction, int> pressFrame = new Dictionary<TouchAction, int>();
 
-        /// <summary>True while the player uses a touch screen. The on-screen controls show only then.</summary>
         public static bool Active { get; set; }
 
-        /// <summary>Joystick direction. Each axis is from -1 to 1.</summary>
         public static Vector2 Move { get; set; }
 
-        /// <summary>Adds a look drag, in reference pixels (1080 = full screen height).</summary>
         public static void AddLook(Vector2 delta) { look += delta; }
 
-        /// <summary>Returns the look drag since the last call, then clears it.</summary>
         public static Vector2 ConsumeLook()
         {
             var l = look;
@@ -39,10 +29,8 @@ namespace TechLib
             return l;
         }
 
-        /// <summary>Records a button press.</summary>
         public static void Press(TouchAction action) { pressFrame[action] = Time.frameCount; }
 
-        /// <summary>Returns true once for a recent press of the action.</summary>
         public static bool Consume(TouchAction action)
         {
             int frame;
@@ -51,7 +39,6 @@ namespace TechLib
             return Time.frameCount - frame <= PressLifetimeFrames;
         }
 
-        /// <summary>Clears the joystick, the look drag and all presses.</summary>
         public static void Clear()
         {
             Move = Vector2.zero;
@@ -60,22 +47,15 @@ namespace TechLib
         }
     }
 
-    /// <summary>
-    /// On-screen controls for touch screens: a joystick that appears under the left thumb,
-    /// a look area on the right side, and USE, JUMP, READ, PUT BACK, JOURNAL and PAUSE buttons.
-    /// The controls show only in touch mode, and only while the player walks around.
-    /// </summary>
     public class TouchControls : MonoBehaviour
     {
         const float ReferenceHeight = 1080f;
         const float StickRadius = 110f;
-        const float MouseSwitchDelay = 0.5f;   // seconds; browsers send fake mouse events for touches
+        const float MouseSwitchDelay = 0.5f;
         static readonly Vector2 StickRestPosition = new Vector2(220f, 170f);
 
-        /// <summary>LibraryGame sets this each frame: true while the player can walk and act.</summary>
         public bool Playing { get; set; }
 
-        /// <summary>LibraryGame sets this each frame: true while the player holds a book.</summary>
         public bool HoldingBook { get; set; }
 
         Canvas canvas;
@@ -88,7 +68,7 @@ namespace TechLib
 
         public void Build()
         {
-            canvas = UIKit.MakeCanvas("Touch", 10);   // above the HUD (0), below pop-ups (20)
+            canvas = UIKit.MakeCanvas("Touch", 10);
             canvas.transform.SetParent(transform, false);
 
             BuildLookArea();
@@ -98,15 +78,12 @@ namespace TechLib
             MakeButton("JUMP", TouchAction.Jump, new Vector2(1f, 0f), new Vector2(-440f, 140f), new Vector2(170f, 150f), 34f);
             readButton = MakeButton("READ", TouchAction.Read, new Vector2(1f, 0f), new Vector2(-190f, 400f), new Vector2(190f, 110f), 30f);
             putBackButton = MakeButton("PUT BACK", TouchAction.PutBack, new Vector2(1f, 0f), new Vector2(-440f, 320f), new Vector2(210f, 110f), 28f);
-            // top right, under the score panel: the top left and the top centre hold the Dialogue panel
             MakeButton("PAUSE", TouchAction.Pause, new Vector2(1f, 1f), new Vector2(-104f, -292f), new Vector2(160f, 80f), 26f);
             MakeButton("JOURNAL", TouchAction.Journal, new Vector2(1f, 1f), new Vector2(-294f, -292f), new Vector2(190f, 80f), 26f);
 
             TouchInput.Active = TouchInput.Active || Application.isMobilePlatform;
             canvas.enabled = false;
         }
-
-        // ---------- building ----------
 
         void BuildLookArea()
         {
@@ -136,7 +113,7 @@ namespace TechLib
             var zone = UIKit.MakePanel(canvas.transform, "Stick Area", new Color(0f, 0f, 0f, 0f));
             stickZone = zone.rectTransform;
             stickZone.anchorMin = Vector2.zero;
-            stickZone.anchorMax = new Vector2(0.42f, 0.4f);   // the bottom of the left side: the tutorial card is above it
+            stickZone.anchorMax = new Vector2(0.42f, 0.4f);
             stickZone.pivot = Vector2.zero;
             stickZone.offsetMin = stickZone.offsetMax = Vector2.zero;
 
@@ -213,8 +190,6 @@ namespace TechLib
             trigger.triggers.Add(entry);
         }
 
-        // ---------- joystick ----------
-
         void UpdateStick(Vector2 screenPosition)
         {
             Vector2 local;
@@ -239,8 +214,6 @@ namespace TechLib
             stickKnobImage.color = new Color(1f, 1f, 1f, a);
         }
 
-        // ---------- touch mode and visibility ----------
-
         void Update()
         {
             DetectInputMode();
@@ -251,7 +224,6 @@ namespace TechLib
                 canvas.enabled = show;
                 if (!show)
                 {
-                    // the controls hide (pop-up opened, or keyboard used): let go of everything
                     ReleaseStick();
                     lookPointer = int.MinValue;
                     TouchInput.Clear();
@@ -265,11 +237,6 @@ namespace TechLib
             }
         }
 
-        /// <summary>
-        /// A touch can end without a PointerUp event (a system gesture, the browser cancels the touch, a finger
-        /// leaves the screen edge). Then the stick would keep pushing in one direction. When no finger touches the
-        /// screen any more, let go of the stick and the look drag.
-        /// </summary>
         void ReleaseLostPointers()
         {
             if (stickPointer == int.MinValue && lookPointer == int.MinValue) return;

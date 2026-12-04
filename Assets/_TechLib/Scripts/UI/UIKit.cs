@@ -8,25 +8,21 @@ using UnityEngine.UI;
 
 namespace TechLib
 {
-    /// <summary>Small helpers for building uGUI + TextMeshPro interfaces from code.</summary>
     public static class UIKit
     {
-        // Golden-library branding palette (see PixelArt for the full palette)
         public static readonly Color PanelColor = new Color(0.22f, 0.13f, 0.06f, 0.97f);
-        public static readonly Color AccentColor = new Color(1f, 0.78f, 0.33f, 1f);     // gold
-        public static readonly Color TextColor = new Color(0.96f, 0.87f, 0.66f, 1f);    // cream
-        public static readonly Color MutedColor = new Color(0.8f, 0.66f, 0.46f, 1f);    // tan
-        public static readonly Color InkColor = new Color(0.23f, 0.13f, 0.06f, 1f);     // text on parchment
+        public static readonly Color AccentColor = new Color(1f, 0.78f, 0.33f, 1f);
+        public static readonly Color TextColor = new Color(0.96f, 0.87f, 0.66f, 1f);
+        public static readonly Color MutedColor = new Color(0.8f, 0.66f, 0.46f, 1f);
+        public static readonly Color InkColor = new Color(0.23f, 0.13f, 0.06f, 1f);
         public static readonly Color ButtonColor = new Color(0.35f, 0.2f, 0.09f, 1f);
         public static readonly Color ButtonHover = new Color(0.48f, 0.29f, 0.13f, 1f);
         public static readonly Color DangerColor = new Color(0.62f, 0.18f, 0.12f, 1f);
 
-        /// <summary>Screen units per sprite pixel for the pixel UI skin (bigger = chunkier frames).</summary>
         public const float PixelScale = 4f;
 
         static TMP_FontAsset font, fallback;
 
-        /// <summary>Pixelify Sans (Resources/Fonts) with the system font as fallback for missing glyphs.</summary>
         public static TMP_FontAsset DefaultFont
         {
             get
@@ -34,14 +30,12 @@ namespace TechLib
                 if (font == null)
                 {
 #if !UNITY_WEBGL || UNITY_EDITOR
-                    // A browser has no system fonts, so the web build skips this lookup.
                     foreach (var family in new[] { "Segoe UI", "Arial", "Verdana" })
                     {
                         fallback = TMP_FontAsset.CreateFontAsset(family, "Regular", 90);
                         if (fallback != null) break;
                     }
 #endif
-                    // A web browser gives no system fonts. Use the font that TextMesh Pro ships in the project.
                     if (fallback == null) fallback = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
                     var pixel = Resources.Load<Font>("Fonts/PixelifySans");
                     if (pixel != null) font = TMP_FontAsset.CreateFontAsset(pixel, 90, 9, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024);
@@ -50,8 +44,6 @@ namespace TechLib
                     if (font != null)
                     {
                         font.name = "TechLib Pixel Font";
-                        // Light lettering gets a thin dark outline, like the reference buttons. It is kept
-                        // thin so the letter shapes stay open and crisp.
                         var m = font.material;
                         m.EnableKeyword("OUTLINE_ON");
                         m.SetFloat("_OutlineWidth", 0.12f);
@@ -65,10 +57,6 @@ namespace TechLib
 
         static Material clean;
 
-        /// <summary>
-        /// Font material without outline, for dark ink text (parchment, posters, signs): a dark halo around
-        /// dark letters fills them in and makes them look blurry.
-        /// </summary>
         public static Material CleanFontMaterial
         {
             get
@@ -84,23 +72,20 @@ namespace TechLib
             }
         }
 
-        /// <summary>True for ink-like colours that should use the clean (outline-free) material.</summary>
         public static bool IsDark(Color c)
         {
             return 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b < 0.5f;
         }
 
-        /// <summary>Picks the outlined or the clean material to match the text colour.</summary>
         public static void MatchMaterial(TMP_Text t)
         {
             if (IsDark(t.color) && CleanFontMaterial != null) t.fontSharedMaterial = CleanFontMaterial;
         }
 
-        /// <summary>Applies a pixel 9-slice sprite to an image.</summary>
         public static Image Skin(Image img, Sprite sprite, float pixelScale = PixelScale)
         {
             img.sprite = sprite;
-            img.type = Image.Type.Tiled;   // 9-slice borders with a tiled (not stretched) pixel center
+            img.type = Image.Type.Tiled;
             img.color = Color.white;
             img.pixelsPerUnitMultiplier = 1f / pixelScale;
             return img;
@@ -110,7 +95,7 @@ namespace TechLib
         {
             var img = MakePanel(parent, name, Color.white);
             Skin(img, PixelArt.ParchmentFrame);
-            img.type = Image.Type.Tiled;   // tile the paper texture instead of stretching it
+            img.type = Image.Type.Tiled;
             return img;
         }
 
@@ -120,7 +105,6 @@ namespace TechLib
             return Skin(img, PixelArt.WoodFrame(0));
         }
 
-        /// <summary>Small pixel icon (lantern, books, coin...) at an integer scale.</summary>
         public static Image MakeIcon(Transform parent, Sprite sprite, float pixelSize)
         {
             var rt = MakeRect(parent, sprite.name);
@@ -133,7 +117,6 @@ namespace TechLib
             return img;
         }
 
-        /// <summary>A small wooden tab label sitting on the top edge of a panel (like "Dialogue" / "Hint").</summary>
         public static TextMeshProUGUI MakeTab(Transform panel, string label, float width = 220f)
         {
             var tab = MakeWood(panel, "Tab");
@@ -167,10 +150,6 @@ namespace TechLib
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern float TechLib_CssShortSide();
 #endif
 
-        /// <summary>
-        /// The short side of the visible game area in CSS pixels (about 1/96 inch each), so the result does not
-        /// depend on the pixel density. On a phone in a browser with toolbars this is the real, smaller size.
-        /// </summary>
         public static float LogicalShortSide()
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -182,17 +161,12 @@ namespace TechLib
             return dpi > 0f ? px * 96f / dpi : px;
         }
 
-        /// <summary>
-        /// The UI is designed for 1920 x 1080. On small screens (phones, small browser windows, a phone browser
-        /// with its toolbars showing) the UI uses a smaller reference, so text and buttons stay large enough to read.
-        /// ModalFit keeps pop-ups on the screen.
-        /// </summary>
         public static Vector2 ReferenceResolution()
         {
             float shortSide = LogicalShortSide();
-            if (shortSide < 300f) return new Vector2(1280, 720);    // phone with the browser bars showing
-            if (shortSide < 560f) return new Vector2(1440, 810);    // phone in landscape
-            if (shortSide < 800f && (TouchInput.Active || Application.isMobilePlatform)) return new Vector2(1600, 900);   // small tablet
+            if (shortSide < 300f) return new Vector2(1280, 720);
+            if (shortSide < 560f) return new Vector2(1440, 810);
+            if (shortSide < 800f && (TouchInput.Active || Application.isMobilePlatform)) return new Vector2(1600, 900);
             return new Vector2(1920, 1080);
         }
 
@@ -242,10 +216,6 @@ namespace TechLib
             return t;
         }
 
-        /// <summary>
-        /// Wooden pixel button (normal / hover / pressed sprites like the reference sheet).
-        /// Decorated buttons also get a book stack on the left, a lantern on the right and ivy on the corner.
-        /// </summary>
         public static Button MakeButton(Transform parent, string label, Action onClick, float height = 64f, float fontSize = 30f, bool decorated = false)
         {
             var rt = MakeRect(parent, label + " Button");
@@ -337,7 +307,6 @@ namespace TechLib
             return slider;
         }
 
-        /// <summary>A horizontal bar showing progress from 0 to 1 (used by the journal, no scores).</summary>
         public static void MakeProgressBar(Transform parent, float fraction, Color color)
         {
             var root = MakeRect(parent, "Progress");
@@ -396,7 +365,7 @@ namespace TechLib
             var le = row.gameObject.AddComponent<LayoutElement>();
             le.preferredHeight = height;
             le.minHeight = height;
-            le.flexibleHeight = 0f;   // otherwise childForceExpand makes the row soak up spare space
+            le.flexibleHeight = 0f;
             var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.spacing = spacing;
             h.childControlWidth = h.childControlHeight = true;
@@ -405,12 +374,6 @@ namespace TechLib
             return row;
         }
 
-        /// <summary>
-        /// A vertical scroll list inside a pop-up board. Returns the content: add the list items to it.
-        /// The board then keeps a height that fits the screen (see ModalFit) and the list scrolls
-        /// (drag on a touch screen, mouse wheel or the scrollbar on a computer), so the text keeps its full size.
-        /// Put the Close or Back buttons on the board, after the list, so they always show.
-        /// </summary>
         public static RectTransform MakeScrollArea(RectTransform panel, float spacing = 10f)
         {
             var root = MakeRect(panel, "Scroll");
@@ -420,9 +383,9 @@ namespace TechLib
 
             var viewport = MakeRect(root, "Viewport");
             Stretch(viewport);
-            viewport.offsetMax = new Vector2(-30f, 0f);   // room for the scrollbar
+            viewport.offsetMax = new Vector2(-30f, 0f);
             viewport.gameObject.AddComponent<RectMask2D>();
-            var hit = viewport.gameObject.AddComponent<Image>();   // a drag in the gaps between items also scrolls
+            var hit = viewport.gameObject.AddComponent<Image>();
             hit.color = new Color(0f, 0f, 0f, 0f);
 
             var content = MakeRect(viewport, "Content");
@@ -464,14 +427,13 @@ namespace TechLib
             sr.decelerationRate = 0.12f;
             sr.scrollSensitivity = ScrollWheelStep;
             sr.verticalScrollbar = scrollbar;
-            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;   // only when the list is longer than the board
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
 
             var fit = panel.GetComponentInParent<ModalFit>();
             if (fit != null) fit.scrolls = true;
             return content;
         }
 
-        /// <summary>UI units that one mouse-wheel step scrolls a list.</summary>
         public const float ScrollWheelStep = 30f;
 
         public static void AddSpacer(Transform parent, float height)
@@ -483,7 +445,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>Slight scale-up when the pointer hovers a button.</summary>
     public class UIHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         Vector3 target = Vector3.one;
@@ -500,7 +461,6 @@ namespace TechLib
 
         void Update()
         {
-            // at rest: do not touch the transform, so the canvas does not rebuild each frame
             Vector3 scale = transform.localScale;
             if ((scale - target).sqrMagnitude < 0.000001f)
             {
@@ -511,7 +471,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>Fade + scale-in for a panel. Uses unscaled time so it works while paused.</summary>
     public class UIAppear : MonoBehaviour
     {
         public float duration = 0.18f;
@@ -537,7 +496,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>Reveals a TMP text character by character (unscaled time).</summary>
     public class Typewriter : MonoBehaviour
     {
         public float charsPerSecond = 60f;
@@ -564,7 +522,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>Centered dark panel on top of a dimmed screen with a vertical layout.</summary>
     public class ModalHost
     {
         readonly Transform canvasRoot;
@@ -581,12 +538,10 @@ namespace TechLib
             UIKit.Stretch(dim.rectTransform);
             current = dim.gameObject;
 
-            // the Fit holder shrinks the board uniformly when the screen is too small for it
             var holder = UIKit.MakeRect(dim.transform, "Fit");
             holder.anchorMin = holder.anchorMax = new Vector2(0.5f, 0.5f);
             holder.sizeDelta = Vector2.zero;
 
-            // carved wood board with a title plaque, ivy and a lantern (after the reference UI sheet)
             var panel = UIKit.MakeWood(holder, "Panel");
             panel.rectTransform.anchorMin = panel.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             panel.rectTransform.sizeDelta = new Vector2(width, height);
@@ -637,7 +592,6 @@ namespace TechLib
             current = null;
         }
 
-        /// <summary>Simple yes/no confirmation inside the same host.</summary>
         public void Confirm(string title, string message, string yes, Action onYes, Action onNo)
         {
             var p = Open(title, 760f, 420f);
@@ -650,14 +604,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>
-    /// Keeps a modal board fully on screen: the board grows to fit its content, then the holder is scaled
-    /// down uniformly when the window is too small (never scaled up).
-    /// </summary>
-    /// <summary>
-    /// Keeps a canvas's reference resolution right for the current screen size. On a phone the visible area
-    /// changes when the browser toolbars show or hide, or when the page goes fullscreen.
-    /// </summary>
     public class UIScaleWatcher : MonoBehaviour
     {
         CanvasScaler scaler;
@@ -688,7 +634,6 @@ namespace TechLib
 
         public RectTransform panel;
         public float designHeight;
-        /// <summary>The board has a scroll list (UIKit.MakeScrollArea): it fits the screen and the list scrolls.</summary>
         public bool scrolls;
         RectTransform canvasRect;
         int frames;
@@ -706,26 +651,21 @@ namespace TechLib
             }
 
             Vector2 screen = canvasRect.rect.size;
-            // measuring the board's content is a full layout pass: do it while the board settles (the first frames),
-            // when the screen size changes, and 4 times a second for content that changes; not every frame
             bool measure = frames < 10 || screen != lastScreen || Time.unscaledTime >= nextMeasure;
             frames++;
             if (!measure) return;
             lastScreen = screen;
             nextMeasure = Time.unscaledTime + 0.25f;
-            // short screens (a phone in landscape): a smaller margin, so the board can be taller and its text larger
             float marginY = screen.y < 800f ? 56f : MarginY;
             float freeY = screen.y - marginY - PlaqueOverhang;
 
             float needed;
             if (scrolls)
             {
-                // a scroll board fits the screen (not smaller than MinScrollHeight); its list scrolls
                 needed = Mathf.Max(MinScrollHeight, Mathf.Min(designHeight, freeY));
             }
             else
             {
-                // content taller than the board? grow the board so nothing spills past its bottom edge
                 needed = Mathf.Max(designHeight, LayoutUtility.GetPreferredHeight(panel));
             }
             if (Mathf.Abs(panel.sizeDelta.y - needed) > 0.5f)
@@ -736,15 +676,12 @@ namespace TechLib
                 freeY / Mathf.Max(1f, needed));
             scale = Mathf.Max(0.3f, scale);
             transform.localScale = new Vector3(scale, scale, 1f);
-            // the plaque overhangs the top edge, so nudge the board down by half of it
             ((RectTransform)transform).anchoredPosition = new Vector2(0f, -PlaqueOverhang * 0.5f * scale);
         }
     }
 
-    /// <summary>The pixel look. The number is the saved pixelSize: screen pixels per rendered pixel.</summary>
     public enum PixelStyle { Off = 1, Soft = 2, Retro = 3 }
 
-    /// <summary>Settings controls shared by the main menu and the pause menu.</summary>
     public static class SettingsUI
     {
         static string PixelLabel(int size)
@@ -757,7 +694,6 @@ namespace TechLib
             }
         }
 
-        /// <summary>Off, then Soft, then Retro, then Off again.</summary>
         static int NextPixelSize(int size)
         {
             switch ((PixelStyle)size)
@@ -774,14 +710,11 @@ namespace TechLib
             return "Look sensitivity: " + Mathf.RoundToInt(t * 100f) + "%";
         }
 
-        /// <param name="onReset">Called after the player confirms resetting progress.</param>
         public static void Open(ModalHost host, Action onBack, Action onReset)
         {
             var panel = host.Open("Settings", 780f, 900f);
             var data = SaveSystem.Data;
-            // the controls scroll on a short screen, so they keep their full size
             var list = UIKit.MakeScrollArea(panel, 8f);
-
 
             UIKit.MakeText(list, "Master volume", 30f, UIKit.TextColor, TextAlignmentOptions.Left);
             UIKit.MakeSlider(list, 0f, 1f, data.volume, v => { data.volume = v; SaveSystem.ApplySettings(); });
@@ -798,7 +731,6 @@ namespace TechLib
 
             UIKit.AddSpacer(list, 4f);
             Button fs = null;
-            // Windows: the window mode. Web: the whole page goes fullscreen (or back) at once after this click.
             fs = UIKit.MakeButton(list, "Fullscreen: " + (data.fullscreen ? "On" : "Off"), () =>
             {
                 data.fullscreen = !data.fullscreen;
@@ -814,7 +746,6 @@ namespace TechLib
                 SaveSystem.Save();
             }, 64f, 30f);
 
-            // the Admin Demo has no Reset progress (it saves nothing, and the real save must stay as it is)
             if (SaveSystem.IsDemo)
             {
                 UIKit.MakeText(list, "Admin Demo: settings work, but nothing is saved.", 26f, UIKit.MutedColor);

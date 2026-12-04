@@ -3,10 +3,6 @@ using UnityEngine;
 
 namespace TechLib
 {
-    /// <summary>
-    /// One row of the service summary, saved as the text "label|value" (struct: a small pair of values).
-    /// The four special labels below are saved in old summaries too, so their text must never change.
-    /// </summary>
     public struct SummaryLine
     {
         public const string TotalLabel = "TOTAL";
@@ -35,18 +31,14 @@ namespace TechLib
     public class ServiceResult
     {
         public string Title;
-        public List<string> Lines = new List<string>();   // "label|value"
+        public List<string> Lines = new List<string>();
         public int Points;
         public int Coins;
         public bool Perfect;
         public List<Achievement> NewBadges = new List<Achievement>();
-        public Rank NewRank;   // null unless the player ranked up
+        public Rank NewRank;
     }
 
-    /// <summary>
-    /// Scores one patron at a time. Mistakes never subtract points; they only skip bonuses and reset the streak.
-    /// All state lives in SaveData so resuming a session keeps the timer and mistakes.
-    /// </summary>
     public class ScoreSystem
     {
         public const int BasePoints = 50;
@@ -56,7 +48,7 @@ namespace TechLib
         public const float FastTime = 45f;
         public const float SlowTime = 120f;
         public const float HardMultiplier = 1.2f;
-        public const float StreakStep = 0.1f;      // each perfect patron in a row adds x0.1
+        public const float StreakStep = 0.1f;
         public const float MaxStreakMultiplier = 2f;
         public const float PointsPerCoin = 10f;
 
@@ -127,7 +119,6 @@ namespace TechLib
             int rankAfter = Ranks.IndexFor(d.totalScore);
             if (rankAfter > rankBefore) r.NewRank = Ranks.All[rankAfter];
 
-            // remembered so the same summary is shown again if the player leaves and resumes
             d.summaryTitle = r.Title;
             d.summaryLines = new List<string>(r.Lines);
             d.summaryLines.Add(new SummaryLine(SummaryLine.TotalLabel, "+" + r.Points).ToString());

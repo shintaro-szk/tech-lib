@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace TechLib
 {
-    /// <summary>A librarian rank. The player reaches it at MinScore total points.</summary>
     public class Rank
     {
         public string Title;
@@ -38,7 +37,6 @@ namespace TechLib
 
         public static Rank For(int score) { return All[IndexFor(score)]; }
 
-        /// <summary>Progress 0..1 toward the next rank (1 at the top rank).</summary>
         public static float Progress(int score)
         {
             int i = IndexFor(score);
@@ -47,7 +45,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>A badge. Check is a delegate: it gets the save data and returns true when the badge is earned.</summary>
     public class Achievement
     {
         public string Id;
@@ -93,7 +90,6 @@ namespace TechLib
             All.Add(new Achievement(id, title, desc, check));
         }
 
-        /// <summary>True when every topic of the category is in the journal.</summary>
         static bool LearnedWholeCategory(SaveData d, Category category)
         {
             foreach (var topic in TopicDatabase.ByCategory(category))
@@ -103,7 +99,6 @@ namespace TechLib
             return true;
         }
 
-        /// <summary>Unlocks every newly earned badge and returns them.</summary>
         public static List<Achievement> UnlockNew(SaveData d)
         {
             var result = new List<Achievement>();
@@ -117,7 +112,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>A cosmetic library upgrade bought with coins (base class).</summary>
     public class Upgrade
     {
         public string Id;
@@ -133,11 +127,9 @@ namespace TechLib
             Description = description;
         }
 
-        /// <summary>A wall theme can be applied and removed after it is bought. Ordinary upgrades stay on.</summary>
         public virtual bool IsTheme { get { return false; } }
     }
 
-    /// <summary>A wall theme (derived class). It adds the wall color and overrides IsTheme.</summary>
     public class ThemeUpgrade : Upgrade
     {
         public Color WallColor;
@@ -151,7 +143,6 @@ namespace TechLib
         public override bool IsTheme { get { return true; } }
     }
 
-    /// <summary>Cosmetic library upgrades bought with coins. Visuals live in LibraryWorld.ApplyUpgrades.</summary>
     public static class Upgrades
     {
         public const string DeskPlants = "desk-plants";
@@ -166,7 +157,6 @@ namespace TechLib
         public const string ThemeLavender = "theme-lavender";
         public const string ThemeNavy = "theme-navy";
 
-        // polymorphism: the array holds the base type, and the wall themes are ThemeUpgrade objects
         public static readonly Upgrade[] All =
         {
             new Upgrade(DeskPlants, "Desk Plants", 40, "Two small potted plants for your desk."),
@@ -182,7 +172,6 @@ namespace TechLib
             new Upgrade(Cat, "Library Cat", 300, "A cat that naps on your desk."),
         };
 
-        /// <summary>The upgrade with this id, or null.</summary>
         public static Upgrade Find(string id)
         {
             foreach (var u in All)

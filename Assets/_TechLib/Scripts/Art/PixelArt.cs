@@ -3,13 +3,8 @@ using UnityEngine;
 
 namespace TechLib
 {
-    /// <summary>
-    /// Generates every pixel-art texture, UI frame and icon in code, in one warm "golden library" palette
-    /// (see the branding reference art in Resources/Art). Results are cached.
-    /// </summary>
     public static class PixelArt
     {
-        // ---------- palette ----------
         public static readonly Color Outline = Hex("1e1108");
         public static readonly Color WoodDeep = Hex("2e1a0c");
         public static readonly Color WoodDark = Hex("4a2a12");
@@ -67,12 +62,6 @@ namespace TechLib
 
         static readonly Dictionary<Texture2D, Texture2D> worldCopies = new Dictionary<Texture2D, Texture2D>();
 
-        /// <summary>
-        /// The version of a pixel texture for 3D surfaces: 4 times larger (each texel becomes a 4 x 4 block),
-        /// with mipmaps, trilinear filtering and anisotropic filtering. Up close it still looks like crisp pixel art;
-        /// far away and at flat angles it averages smoothly, so book spines and floor planks do not shimmer,
-        /// flicker or pop in and out while the player moves. UI sprites keep the plain point-filtered texture.
-        /// </summary>
         public static Texture2D ForWorld(Texture2D src)
         {
             if (src == null || !src.isReadable) return src;
@@ -93,7 +82,7 @@ namespace TechLib
                 wrapMode = src.wrapMode,
                 filterMode = FilterMode.Trilinear,
                 anisoLevel = 4,
-                mipMapBias = -0.3f   // a little sharper at mid distance
+                mipMapBias = -0.3f
             };
             t.SetPixels32(px);
             t.Apply(true, true);
@@ -113,9 +102,6 @@ namespace TechLib
 
         static Color Shade(Color c, float f) { return new Color(c.r * f, c.g * f, c.b * f, c.a); }
 
-        // ---------- surface textures ----------
-
-        /// <summary>Neutral pixel grain, tinted by the material color. Gives every surface a hand-pixeled feel.</summary>
         public static Texture2D Grain
         {
             get
@@ -153,9 +139,9 @@ namespace TechLib
                                 Color baseC = Color.Lerp(WoodMid, WoodLight, 0.25f + 0.35f * Hash(row, plank, 3));
                                 float grain = Mathf.Sin((x + offset) * 0.7f + Hash(row, plank, 9) * 6f + (y % 8) * 1.3f);
                                 Color c = Shade(baseC, grain > 0.85f ? 0.86f : 1f);
-                                if (y % 8 == 7) c = WoodDeep;                       // seam between rows
-                                else if ((x + offset) % 16 == 0) c = Shade(WoodDark, 1.1f); // plank end
-                                else if (y % 8 == 0) c = Shade(baseC, 1.12f);       // top highlight
+                                if (y % 8 == 7) c = WoodDeep;
+                                else if ((x + offset) % 16 == 0) c = Shade(WoodDark, 1.1f);
+                                else if (y % 8 == 0) c = Shade(baseC, 1.12f);
                                 t.SetPixel(x, y, c);
                             }
                     }
@@ -178,8 +164,8 @@ namespace TechLib
                             Color c = frame ? WoodMid : WoodDark;
                             float g = Mathf.Sin(y * 0.9f + Mathf.Sin(x * 0.4f) * 2f);
                             if (!frame && g > 0.8f) c = Shade(c, 0.85f);
-                            if (x == 3 || y == 28) c = WoodDeep;         // inner shadow
-                            if (x == 28 || y == 3) c = Shade(WoodMid, 1.15f); // inner highlight
+                            if (x == 3 || y == 28) c = WoodDeep;
+                            if (x == 28 || y == 3) c = Shade(WoodMid, 1.15f);
                             if (x == 0 || y == 0) c = Shade(WoodLight, 1.0f);
                             if (x == 31 || y == 31) c = WoodDeep;
                             t.SetPixel(x, y, c);
@@ -200,7 +186,6 @@ namespace TechLib
                     for (int y = 0; y < 32; y++)
                         for (int x = 0; x < 32; x++)
                         {
-                            // faint damask diamonds
                             int dx = Mathf.Abs((x % 16) - 8), dy = Mathf.Abs((y % 16) - 8);
                             Color c = (dx + dy == 6 || dx + dy == 2) ? b : a;
                             if (Hash(x, y, 5) > 0.93f) c = Shade(c, 0.94f);
@@ -278,7 +263,6 @@ namespace TechLib
             }
         }
 
-        /// <summary>A shelf row of book spines, like the reference art. Height 32 px = one shelf row.</summary>
         public static Texture2D BookRow(int seed)
         {
             return Cached("bookrow" + seed, () =>
@@ -301,9 +285,9 @@ namespace TechLib
                         {
                             int lx = x - px;
                             Color s = c;
-                            if (lx == 0) s = Shade(c, 1.25f);            // highlight edge
-                            else if (lx == w - 1) s = Shade(c, 0.7f);    // shadow edge
-                            if (y == h - 4 || y == 4) s = Gold;          // gold bands
+                            if (lx == 0) s = Shade(c, 1.25f);
+                            else if (lx == w - 1) s = Shade(c, 0.7f);
+                            if (y == h - 4 || y == 4) s = Gold;
                             if (y == h - 6 && w > 2) s = GoldDark;
                             if (lean && y > h - 3) s = Outline;
                             t.SetPixel(x, y, s);
@@ -374,7 +358,6 @@ namespace TechLib
             }
         }
 
-        /// <summary>Golden-hour sky through a window: warm gradient with soft tree silhouettes.</summary>
         public static Texture2D WindowSky
         {
             get
@@ -397,8 +380,6 @@ namespace TechLib
             }
         }
 
-        // ---------- UI sprites (9-slice) ----------
-
         static Sprite SlicedSprite(string key, int size, int border, System.Action<Texture2D> draw)
         {
             Sprite s;
@@ -413,8 +394,7 @@ namespace TechLib
             return s;
         }
 
-        /// <summary>Wood frame like the reference buttons: dark outline, warm rim, beveled board.</summary>
-        public static Sprite WoodFrame(int state)   // 0 normal, 1 hover, 2 pressed, 3 disabled
+        public static Sprite WoodFrame(int state)
         {
             return SlicedSprite("woodframe" + state, 24, 7, t =>
             {
@@ -495,8 +475,6 @@ namespace TechLib
                 });
             }
         }
-
-        // ---------- icons (drawn from character grids) ----------
 
         static readonly Dictionary<char, Color> IconPalette = new Dictionary<char, Color>
         {

@@ -4,16 +4,10 @@ using UnityEngine;
 
 namespace TechLib
 {
-    /// <summary>
-    /// A library visitor from the cast (PatronCast), built from pixel-textured blocks: a drawn face that blinks,
-    /// real clothes, hair and props. It walks, waves, hops, idles in its own way, turns its head toward the
-    /// player and shows a wooden name plate and a speech bubble.
-    /// </summary>
     public class PatronNPC : MonoBehaviour, IInteractable
     {
         public float walkSpeed = 2.0f;
 
-        // body layout (before the per-character height scale)
         const float HipY = 0.84f, LegLength = 0.8f, TorsoY = 1.16f, TorsoHeight = 0.62f, TorsoDepth = 0.26f;
         const float ArmLength = 0.6f, HeadW = 0.32f, HeadH = 0.34f, HeadD = 0.30f;
 
@@ -30,13 +24,9 @@ namespace TechLib
 
         public Transform HandSlot { get; private set; }
 
-        // ---------- IInteractable: talk to the patron, or give the book ----------
-
         public string Prompt(LibraryGame game) { return game.ServePrompt(); }
 
         public void Use(LibraryGame game) { game.TryServe(); }
-
-        // ---------- construction ----------
 
         public static PatronNPC Create(Transform parent, PatronCharacter character)
         {
@@ -76,7 +66,6 @@ namespace TechLib
             visual.SetParent(transform, false);
             visual.localScale = Vector3.one * c.Height;
 
-            // ----- legs -----
             float legW = c.Girl ? 0.14f : 0.155f;
             legL = new GameObject("Leg L").transform; legL.SetParent(visual, false); legL.localPosition = new Vector3(-0.1f, HipY, 0f);
             legR = new GameObject("Leg R").transform; legR.SetParent(visual, false); legR.localPosition = new Vector3(0.1f, HipY, 0f);
@@ -92,7 +81,6 @@ namespace TechLib
                         Box("Shin", leg, new Vector3(0f, -0.58f, 0f), new Vector3(legW - 0.03f, 0.42f, 0.13f), mSkin);
                         break;
                     default:
-                        // skirts: bare legs (students wear white socks)
                         Box("Leg", leg, new Vector3(0f, -LegLength * 0.5f, 0f), new Vector3(legW - 0.02f, LegLength, 0.14f), mSkin);
                         if (c.Role == PatronRole.Student) Box("Sock", leg, new Vector3(0f, -0.66f, 0f), new Vector3(legW - 0.01f, 0.2f, 0.15f), Mat(PixelArt.Hex("eeeae2")));
                         break;
@@ -100,7 +88,6 @@ namespace TechLib
                 Box("Shoe", leg, new Vector3(0f, -LegLength + 0.04f, 0.04f), new Vector3(legW + 0.01f, 0.08f, 0.26f), mShoe);
             }
 
-            // ----- torso -----
             float w = c.Girl ? 0.40f : 0.46f;
             torso = new GameObject("Torso").transform;
             torso.SetParent(visual, false);
@@ -108,7 +95,7 @@ namespace TechLib
             Box("Body", torso, Vector3.zero, new Vector3(w, TorsoHeight, TorsoDepth), mCloth);
             var front = LibraryWorld.Prim(PrimitiveType.Quad, "Top Front", torso, new Vector3(0f, 0f, TorsoDepth * 0.5f + 0.002f), new Vector3(w, TorsoHeight, 1f), TexMat(CharacterArt.TopFront(c)));
             front.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            float fz = TorsoDepth * 0.5f + 0.006f;   // just in front of the shirt
+            float fz = TorsoDepth * 0.5f + 0.006f;
 
             if (c.Bottom == BottomStyle.Skirt || c.Bottom == BottomStyle.LongSkirt)
             {
@@ -122,7 +109,6 @@ namespace TechLib
                 Box("Belt", torso, new Vector3(0f, -TorsoHeight * 0.5f + 0.02f, 0f), new Vector3(w + 0.004f, 0.04f, TorsoDepth + 0.004f), Mat(Color.Lerp(c.BottomColor, Color.black, 0.45f)));
             }
 
-            // ----- arms -----
             float shoulder = w * 0.5f + 0.06f;
             armL = MakeArm("Arm L", new Vector3(-shoulder, 0.27f, 0f), c, mCloth, mSkin);
             armR = MakeArm("Arm R", new Vector3(shoulder, 0.27f, 0f), c, mCloth, mSkin);
@@ -131,7 +117,6 @@ namespace TechLib
             HandSlot.localPosition = new Vector3(0.02f, -0.6f, 0.1f);
             HandSlot.localRotation = Quaternion.Euler(0f, 90f, 0f);
 
-            // ----- head -----
             Box("Neck", torso, new Vector3(0f, TorsoHeight * 0.5f + 0.03f, 0f), new Vector3(0.12f, 0.08f, 0.12f), mSkin);
             head = new GameObject("Head").transform;
             head.SetParent(torso, false);
@@ -149,7 +134,6 @@ namespace TechLib
             BuildHair(c, mHair, mProp);
             BuildProps(c, w, fz, mProp, mDark);
 
-            // ----- name plate and speech bubble -----
             labelRoot = new GameObject("Labels").transform;
             labelRoot.SetParent(transform, false);
             labelRoot.localPosition = new Vector3(0f, (TorsoY + TorsoHeight * 0.5f + 0.05f + HeadH + 0.1f) * c.Height + 0.3f, 0f);
@@ -164,7 +148,6 @@ namespace TechLib
             Destroy(bubbleBg.GetComponent<Collider>());
             bubbleBg.name = "Bubble";
             bubbleBg.transform.SetParent(labelRoot, false);
-            // speech bubble beside the head (comic style), so it never hides behind the Dialogue panel at the top
             var bubblePos = new Vector3(0.95f, -0.45f, 0f);
             bubbleBg.transform.localPosition = bubblePos + new Vector3(0f, 0f, 0.01f);
             bubbleBg.transform.localScale = new Vector3(1.2f, 0.42f, 1f);
@@ -193,11 +176,9 @@ namespace TechLib
             return p;
         }
 
-        // ---------- hair ----------
-
         void BuildHair(PatronCharacter c, Material mHair, Material mProp)
         {
-            float top = HeadH + 0.02f;   // top of the skull, in head space
+            float top = HeadH + 0.02f;
             float zf = HeadD * 0.5f;
             if (c.Hair == HairStyle.Cap)
             {
@@ -211,7 +192,6 @@ namespace TechLib
             }
 
             bool fade = c.Hair == HairStyle.Fade;
-            // base: crown, back, sides and fringe
             Box("Hair Top", head, new Vector3(0f, top + (fade ? 0.015f : 0.025f), -0.005f), new Vector3(HeadW + 0.02f, fade ? 0.03f : 0.05f, HeadD + 0.02f), mHair);
             Box("Hair Back", head, new Vector3(0f, top - (fade ? 0.06f : 0.1f), -zf - 0.015f), new Vector3(HeadW + 0.02f, fade ? 0.12f : 0.22f, 0.03f), mHair);
             float sideH = fade ? 0.07f : 0.14f;
@@ -292,8 +272,6 @@ namespace TechLib
                 Box("Hair Clip", head, new Vector3(0.11f, top + 0.005f, zf + 0.02f), new Vector3(0.07f, 0.035f, 0.03f), Mat(PixelArt.Hex("ff7fa8")));
         }
 
-        // ---------- props ----------
-
         void BuildProps(PatronCharacter c, float w, float fz, Material mProp, Material mDark)
         {
             var mPropDark = Mat(Color.Lerp(c.PropColor, Color.black, 0.4f));
@@ -353,14 +331,12 @@ namespace TechLib
 
             if (c.Has(Prop.Tote))
             {
-                // cross-body bag: strap from the right shoulder to a bag on the left hip
                 var strap = Box("Bag Strap", torso, new Vector3(0f, 0.0f, fz + 0.003f), new Vector3(0.03f, 0.78f, 0.006f), mPropDark);
                 strap.transform.localRotation = Quaternion.Euler(0f, 0f, -38f);
                 Box("Bag", torso, new Vector3(-w * 0.3f, -0.36f, fz + 0.04f), new Vector3(0.22f, 0.2f, 0.07f), mProp);
                 Box("Bag Flap", torso, new Vector3(-w * 0.3f, -0.29f, fz + 0.078f), new Vector3(0.22f, 0.07f, 0.01f), mPropDark);
             }
 
-            // things carried in the left hand: the arm is held forward a little, and the item stays upright
             if (c.Has(Prop.Laptop))
             {
                 Carry(new Vector3(-50f, 0f, -12f));
@@ -429,8 +405,6 @@ namespace TechLib
             t.fontSizeMax = size;
             t.alignment = TextAlignmentOptions.Center;
             t.color = Color.white;
-            // one shared outline material: setting outlineWidth on each label made a material copy per patron
-            // that was never freed, so the material count grew all session long
             t.fontSharedMaterial = OutlineMaterial();
             t.rectTransform.sizeDelta = rect;
             return t;
@@ -456,18 +430,14 @@ namespace TechLib
             if (on)
             {
                 bubble.text = text;
-                bubble.fontSharedMaterial = UIKit.DefaultFont.material;   // no outline, and no material copy
+                bubble.fontSharedMaterial = UIKit.DefaultFont.material;
                 talkTime = 1.2f;
             }
         }
 
-        /// <summary>Raises the right hand and waves (arrival).</summary>
         public void Wave() { waveTime = 0f; }
 
-        /// <summary>A small happy hop (thanks).</summary>
         public void Hop() { hopTime = 0f; }
-
-        // ---------- movement ----------
 
         public void Teleport(Vector3 position, Quaternion rotation)
         {
@@ -499,15 +469,12 @@ namespace TechLib
             transform.rotation = finalRotation;
         }
 
-        // ---------- animation ----------
-
         void Update()
         {
             if (visual == null) return;
             float dt = Time.deltaTime;
             idleTime += dt;
 
-            // blink
             if (idleTime >= nextBlink)
             {
                 faceRenderer.sharedMaterial = faceBlink;
@@ -545,7 +512,6 @@ namespace TechLib
             legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.identity, 10f * dt);
             legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.identity, 10f * dt);
 
-            // role idle: students bounce, teachers tilt the head, IT people check the time, visitors look around
             float bounce = 0f, roll = 0f, yawWander = 0f;
             Quaternion armLTarget = carrying ? carryPose : Quaternion.Euler(0f, 0f, 5f);
             switch (character.Role)
@@ -571,7 +537,6 @@ namespace TechLib
             float breathe = 1f + Mathf.Sin(idleTime * 2.2f) * 0.012f;
             torso.localScale = new Vector3(1f, breathe, 1f);
 
-            // look at the player's camera, within limits; nod while talking
             float nod = 0f;
             if (talkTime > 0f) { talkTime -= dt; nod = Mathf.Sin(talkTime * 14f) * 4f; }
             var cam = Camera.main;
@@ -580,7 +545,7 @@ namespace TechLib
                 Vector3 local = transform.InverseTransformPoint(cam.transform.position) - (head.parent.localPosition + head.localPosition) * character.Height;
                 float yaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg + yawWander, -50f, 50f);
                 float pitch = Mathf.Clamp(-Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg, -20f, 20f) + nod;
-                if (gestureTime >= 0f) pitch = 18f;   // looking at the watch
+                if (gestureTime >= 0f) pitch = 18f;
                 head.localRotation = Quaternion.Slerp(head.localRotation, Quaternion.Euler(pitch, yaw, roll), 4f * dt);
             }
         }

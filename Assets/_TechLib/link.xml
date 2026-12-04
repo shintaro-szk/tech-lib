@@ -1,8 +1,3 @@
-<!--
-  Keeps engine types that the game only creates from code (GameObject.CreatePrimitive and AddComponent).
-  Without this file, code stripping removes them from builds, and the log shows
-  "Can't add component because class 'SphereCollider' doesn't exist!".
--->
 <linker>
   <assembly fullname="UnityEngine.PhysicsModule">
     <type fullname="UnityEngine.BoxCollider" preserve="all"/>

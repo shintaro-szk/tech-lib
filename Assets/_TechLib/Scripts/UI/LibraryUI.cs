@@ -7,7 +7,6 @@ using UnityEngine.UI;
 
 namespace TechLib
 {
-    /// <summary>All on-screen UI of the Library scene: HUD plus modal panels.</summary>
     public partial class LibraryUI : MonoBehaviour
     {
         Canvas hud;
@@ -22,35 +21,30 @@ namespace TechLib
         TextMeshProUGUI helpLine;
         GameObject pauseButton;
         bool touchLayout;
-        const float ScorePanelWidth = 360f;   // BuildScoreHud
-        const int MinQueryLength = 2;         // the catalog searches from two letters
-        const int MaxCatalogResults = 7;      // the catalog shows at most this many books
+        const float ScorePanelWidth = 360f;
+        const int MinQueryLength = 2;
+        const int MaxCatalogResults = 7;
 
         TextMeshProUGUI tutorialHeader;
         GameObject tutorialTab;
         Action tutorialSkip;
         bool tutorialCollapsed, tutorialOn;
-        // button labels with the keyboard keys (the mouse is locked while walking, see LibraryGame.Update)
         TextMeshProUGUI hideLabel, skipLabel, tabLabel, pauseLabel;
         const string HideKeys = "Hide  <size=75%>[1]</size>", SkipKeys = "Skip tutorial  <size=75%>[2]</size>";
         const string TabKeys = "TUTORIAL  <size=75%>show [1]</size>", PauseKeys = "PAUSE  <size=70%>Esc / P</size>";
 
-        /// <summary>True while the tutorial runs (its card or the collapsed tab shows).</summary>
         public bool TutorialVisible { get { return tutorialOn; } }
 
-        /// <summary>Key 1: hides the tutorial card, or opens it again.</summary>
         public void ToggleTutorialCollapsed()
         {
             if (tutorialOn) SetTutorialCollapsed(!tutorialCollapsed);
         }
 
-        /// <summary>Key 2: the same as the "Skip tutorial" button.</summary>
         public void SkipTutorial()
         {
             if (tutorialOn && tutorialSkip != null) tutorialSkip();
         }
 
-        /// <summary>The keyboard-and-mouse PAUSE button shows only while the player walks, and not in touch mode.</summary>
         public void SetPauseButtonVisible(bool playing)
         {
             bool show = playing && !touchLayout;
@@ -58,7 +52,6 @@ namespace TechLib
         }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        // Assets/_TechLib/Plugins/WebGL/TechLibBrowser.jslib
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void TechLib_InitFreeClicks();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern int TechLib_TakeFreeClick();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern float TechLib_FreeClickX();
@@ -67,11 +60,6 @@ namespace TechLib
         void Start() { TechLib_InitFreeClicks(); }
 #endif
 
-        /// <summary>
-        /// A click on the screen while the pointer is free (not locked to the game), in screen pixels.
-        /// During play the game asks for a mouse lock. Then the UI reads every click at the screen centre,
-        /// and a browser does not report where its free pointer clicks, so the PAUSE button tests clicks itself.
-        /// </summary>
         static bool TakeFreeClick(out Vector2 position)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -97,7 +85,6 @@ namespace TechLib
                 TouchInput.Press(TouchAction.Pause);
         }
 
-        /// <summary>On-screen controls for touch screens.</summary>
         public TouchControls Touch { get; private set; }
 
         public bool ModalOpen { get { return Modal != null && Modal.IsOpen; } }
@@ -110,14 +97,11 @@ namespace TechLib
             overlay.transform.SetParent(transform, false);
             Modal = new ModalHost(overlay);
 
-            // pixel crosshair (a small gold diamond)
             crosshair = UIKit.MakePanel(hud.transform, "Crosshair", new Color(1f, 0.9f, 0.6f, 0.8f));
             crosshair.rectTransform.anchorMin = crosshair.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             crosshair.rectTransform.sizeDelta = new Vector2(8f, 8f);
             crosshair.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
-            // Request panel (top): parchment "Dialogue" box like the reference UI sheet
-            // stretched from the left edge to just before the score panel (top right), so the two never overlap
             var rp = UIKit.MakeParchment(hud.transform, "Request");
             rp.rectTransform.anchorMin = new Vector2(0f, 1f);
             rp.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -142,7 +126,6 @@ namespace TechLib
             requestPanel = rp.gameObject;
             requestPanel.SetActive(false);
 
-            // Tutorial card (left, under the request): parchment box with the current step, Hide and Skip
             var tp = UIKit.MakeParchment(hud.transform, "Tutorial");
             tp.rectTransform.anchorMin = tp.rectTransform.anchorMax = new Vector2(0f, 1f);
             tp.rectTransform.pivot = new Vector2(0f, 1f);
@@ -168,7 +151,6 @@ namespace TechLib
             tutorialPanel = tp.gameObject;
             tutorialPanel.SetActive(false);
 
-            // collapsed tutorial: a small tab that opens the card again
             var tab = UIKit.MakeButton(hud.transform, TabKeys, () => SetTutorialCollapsed(false), 56f, 24f);
             tabLabel = tab.GetComponentInChildren<TextMeshProUGUI>();
             var tabRt = (RectTransform)tab.transform;
@@ -197,13 +179,11 @@ namespace TechLib
             help.rectTransform.pivot = new Vector2(1f, 0f);
             help.rectTransform.anchoredPosition = new Vector2(-30f, 20f);
             help.rectTransform.sizeDelta = new Vector2(0f, 40f);
-            // one line on every screen width: the text gets smaller instead of wrapping off the screen
             help.textWrappingMode = TextWrappingModes.NoWrap;
             help.enableAutoSizing = true;
             help.fontSizeMin = 14f;
             help.fontSizeMax = 24f;
 
-            // Notification bar (wood, with an open-book icon) for toasts
             var tb = UIKit.MakeWood(hud.transform, "Notification");
             tb.rectTransform.anchorMin = tb.rectTransform.anchorMax = new Vector2(0.5f, 0.2f);
             tb.rectTransform.sizeDelta = new Vector2(1300f, 110f);
@@ -218,10 +198,8 @@ namespace TechLib
 
             BuildScoreHud();
 
-            // Admin Demo: a small, quiet tag under the score panel
             if (SaveSystem.IsDemo)
             {
-                // a dark plate behind it, so it stays readable over bright shelf signs
                 var plate = UIKit.MakePanel(hud.transform, "Demo Tag", new Color(0.12f, 0.07f, 0.03f, 0.82f));
                 plate.raycastTarget = false;
                 plate.rectTransform.anchorMin = plate.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -232,8 +210,6 @@ namespace TechLib
                 UIKit.Stretch(demo.rectTransform, 4f);
             }
 
-            // PAUSE button for keyboard and mouse: same place as the touch PAUSE button (top right, under the score panel).
-            // It sends the same action as the touch button, so LibraryGame handles it like Esc.
             var pause = UIKit.MakeButton(hud.transform, PauseKeys, () => TouchInput.Press(TouchAction.Pause), 64f, 26f);
             pauseLabel = pause.GetComponentInChildren<TextMeshProUGUI>();
             var prt = (RectTransform)pause.transform;
@@ -246,30 +222,22 @@ namespace TechLib
             Touch.Build();
         }
 
-        /// <summary>
-        /// Touch layout: hides the keyboard help line and moves the Hint panel to the top left,
-        /// away from the joystick area.
-        /// </summary>
         public void SetTouchLayout(bool touch)
         {
             if (touch == touchLayout) return;
             touchLayout = touch;
             helpLine.gameObject.SetActive(!touch);
-            // key hints only for keyboard play
             hideLabel.text = touch ? "Hide" : HideKeys;
             skipLabel.text = touch ? "Skip tutorial" : SkipKeys;
             tabLabel.text = touch ? "TUTORIAL  <size=75%>show</size>" : TabKeys;
             pauseLabel.text = touch ? "PAUSE" : PauseKeys;
-            // the notice bar moves up, above the JUMP and USE buttons
             var toast = (RectTransform)toastPanel.transform;
             toast.anchorMin = toast.anchorMax = new Vector2(0.5f, touch ? 0.36f : 0.2f);
-            // touch: a smaller tutorial card, so it stays above the joystick area (the bottom 40 % of the left side)
             ((RectTransform)tutorialPanel.transform).localScale = touch ? new Vector3(0.82f, 0.82f, 1f) : Vector3.one;
         }
 
         void LateUpdate()
         {
-            // the tutorial card (or its tab) sits just under the request panel, whatever height the request has
             if (!tutorialOn) return;
             float top = 40f;
             if (requestPanel.activeSelf) top += ((RectTransform)requestPanel.transform).rect.height + 12f;
@@ -279,7 +247,6 @@ namespace TechLib
             if (Mathf.Abs(tab.anchoredPosition.y + top) > 0.5f) tab.anchoredPosition = new Vector2(24f, -top);
         }
 
-        /// <summary>Shows the tutorial card with the current step, or hides it (header null).</summary>
         public void SetTutorialCard(string header, string body, Action onSkip)
         {
             tutorialOn = header != null;
@@ -293,7 +260,7 @@ namespace TechLib
             }
             tutorialHeader.text = header;
             if (tutorialText.text != body) { tutorialText.text = body; Typewriter.Play(tutorialText, 90f); }
-            if (tutorialCollapsed) tutorialCollapsed = false;   // a new step opens the card again
+            if (tutorialCollapsed) tutorialCollapsed = false;
             tutorialPanel.SetActive(true);
             tutorialTab.SetActive(false);
         }
@@ -306,7 +273,6 @@ namespace TechLib
             tutorialTab.SetActive(collapsed);
         }
 
-        /// <summary>One page of the welcome pages before the tutorial.</summary>
         public void ShowWelcomePage(string title, string body, string pageLabel, string primaryLabel, Action onPrimary, string secondaryLabel, Action onSecondary)
         {
             var p = Modal.Open(title, 1100f, 640f);
@@ -317,15 +283,12 @@ namespace TechLib
             UIKit.MakeButton(p, secondaryLabel, onSecondary, 56f, 26f);
         }
 
-        /// <summary>The parchment grows (or shrinks, down to minHeight) to fit its text, so text never spills out.</summary>
         static void FitHeightToText(Image panel, float minHeight)
         {
             panel.gameObject.AddComponent<LayoutElement>().minHeight = minHeight;
             var fitter = panel.gameObject.AddComponent<ContentSizeFitter>();
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         }
-
-        // ---------- HUD ----------
 
         public void ShowRequest(string who, string text)
         {
@@ -340,7 +303,6 @@ namespace TechLib
 
         string lastPrompt;
 
-        /// <summary>Called every frame: it changes the HUD only when the prompt really changes (no canvas rebuild each frame).</summary>
         public void SetPrompt(string text)
         {
             text = text ?? "";
@@ -386,8 +348,6 @@ namespace TechLib
 
         public void CloseModal() { Modal.Close(); }
 
-        // ---------- Modals ----------
-
         public void ShowReader(TopicData topic, string primaryLabel, Action onPrimary, string secondaryLabel, Action onSecondary)
         {
             AudioManager.Play(Sfx.PageTurn);
@@ -397,7 +357,6 @@ namespace TechLib
             var pageLe = page.gameObject.AddComponent<LayoutElement>();
             pageLe.flexibleHeight = 1f;
             pageLe.minHeight = 200f;
-            // a long book scrolls inside the page, so the text keeps its full size on a short screen
             var pageText = UIKit.MakeScrollArea(page.rectTransform, 0f);
             UIKit.Stretch((RectTransform)pageText.parent.parent, 30f);
             var body = UIKit.MakeText(pageText, topic.BookText, 32f, UIKit.InkColor, TextAlignmentOptions.TopLeft);
@@ -441,7 +400,7 @@ namespace TechLib
         {
             var p = Modal.Open(topic.Title, 1100f, 720f);
             UIKit.MakeText(p, "Did you know?", 30f, UIKit.MutedColor);
-            var bodyList = UIKit.MakeScrollArea(p, 0f);   // scrolls on a short screen, so the text keeps its full size
+            var bodyList = UIKit.MakeScrollArea(p, 0f);
             var body = UIKit.MakeText(bodyList, topic.Explanation, 34f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
             Typewriter.Play(body, 120f);
             UIKit.MakeText(p, "Added to your journal (J).", 24f, UIKit.AccentColor);
@@ -450,7 +409,7 @@ namespace TechLib
 
         public void ShowPause(Action onResume, Action onJournal, Action onShop, Action onSettings, Action onReturnToDesk, Action onHowToPlay, Action onLeave)
         {
-            var p = Modal.Open("Paused", 640f, 750f);   // no empty space, so a phone shrinks it less
+            var p = Modal.Open("Paused", 640f, 750f);
             UIKit.MakeButton(p, "Resume", onResume, 64f, 30f);
             UIKit.MakeButton(p, "Journal", onJournal, 64f, 30f);
             UIKit.MakeButton(p, "Library Shop", onShop, 64f, 30f);
@@ -458,7 +417,6 @@ namespace TechLib
             UIKit.MakeButton(p, "How to Play", onHowToPlay, 64f, 30f);
             UIKit.MakeButton(p, "Return to Desk  <size=70%>(if you are stuck)</size>", onReturnToDesk, 64f, 30f);
             UIKit.MakeButton(p, "Leave Library", onLeave, 64f, 30f);
-            // low-key link to the source code (opens a new tab, or the default browser in the Windows app)
             var link = UIKit.MakeText(p, "Source code: <u>github.com/shintaro-szk/tech-lib</u>", 20f, UIKit.MutedColor);
             link.raycastTarget = true;
             link.gameObject.AddComponent<LayoutElement>().preferredHeight = 34f;
@@ -475,12 +433,10 @@ namespace TechLib
             });
         }
 
-        /// <summary>Catalog terminal: keyword search that answers with a shelf location.</summary>
         public void ShowCatalog(Func<string, List<TopicData>> search, Func<TopicData, string> location, Action onClose)
         {
             var p = Modal.Open("Library Catalog", 1100f, 820f);
             UIKit.MakeText(p, "Type a keyword (for example: memory, web, password, loop).", 28f, UIKit.MutedColor);
-            // the results scroll on a short screen, so the text keeps its full size
             var results = UIKit.MakeScrollArea(p, 8f);
             var resultsBox = results.parent.parent;
 
@@ -505,13 +461,12 @@ namespace TechLib
             };
 
             var input = UIKit.MakeInputField(p, "Search topics", v => refresh(v));
-            input.transform.SetSiblingIndex(resultsBox.GetSiblingIndex());   // hint, [input], results
+            input.transform.SetSiblingIndex(resultsBox.GetSiblingIndex());
             refresh("");
             UIKit.MakeButton(p, "Close", onClose, 64f, 30f);
             input.ActivateInputField();
         }
 
-        /// <summary>Journal: finished topics by category with completion bars. No scores.</summary>
         public void ShowJournal(Category? openCategory, Action<TopicData, Category> onRead, Action onClose)
         {
             var learned = SaveSystem.Data.learnedIds;
@@ -519,7 +474,6 @@ namespace TechLib
             {
                 var p = Modal.Open("Librarian's Journal", 1000f, 900f);
                 UIKit.MakeText(p, learned.Count + " of " + TopicDatabase.All.Count + " topics learned", 30f, UIKit.MutedColor);
-                // the categories scroll on a short screen, so the text keeps its full size
                 var list = UIKit.MakeScrollArea(p, 8f);
                 foreach (Category c in Enum.GetValues(typeof(Category)))
                 {
@@ -539,7 +493,6 @@ namespace TechLib
                 var c = openCategory.Value;
                 var p = Modal.Open(c.Label(), 1000f, 900f);
                 UIKit.MakeText(p, "Select a learned topic to read it again.", 30f, UIKit.MutedColor);
-                // the topics scroll on a short screen, so the text keeps its full size
                 var list = UIKit.MakeScrollArea(p, 8f);
                 foreach (var t in TopicDatabase.ByCategory(c))
                 {

@@ -42,7 +42,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>A multiple-choice question the patron asks after getting the book.</summary>
     [Serializable]
     public class FollowUp
     {
@@ -63,7 +62,6 @@ namespace TechLib
     [Serializable]
     public class TopicData
     {
-        /// <summary>Extra follow-up questions (index 0 of AllFollowUps is the original question).</summary>
         public System.Collections.Generic.List<FollowUp> ExtraFollowUps = new System.Collections.Generic.List<FollowUp>();
 
         public int FollowUpCount { get { return 1 + ExtraFollowUps.Count; } }
@@ -81,22 +79,20 @@ namespace TechLib
             return this;
         }
 
-        /// <summary>Level 1..n inside its category (set by the database), used for shelf rows and patron difficulty.</summary>
         public int Level;
 
         public string Id;
         public Category Category;
         public string Title;
-        public string[] Requests;     // how a patron may phrase the request (never just the category)
-        public string BookText;       // what the player reads inside the book
-        public string Explanation;    // pop-up shown after the interaction
-        public string Question;       // follow-up question from the patron
+        public string[] Requests;
+        public string BookText;
+        public string Explanation;
+        public string Question;
         public string[] Choices;
         public int CorrectIndex;
 
         public TopicData() { }
 
-        /// <summary>A topic with its first follow-up question. The category and level are set by the database.</summary>
         public TopicData(string id, string title, string[] requests, string bookText, string explanation,
                          string question, string[] choices, int correctIndex)
         {

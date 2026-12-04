@@ -6,24 +6,15 @@ using UnityEngine.Rendering.Universal;
 
 namespace TechLib
 {
-    /// <summary>
-    /// Builds the 3D library at runtime: room, desk with catalog terminal, six category shelves holding one
-    /// physical book per topic, decor, lighting and post-processing.
-    ///
-    /// Art hook: put a prefab in Resources/Models named Desk, Bookshelf, ReadingTable, Chair or Plant and it is
-    /// used instead of the primitive version (gameplay colliders stay the same).
-    /// </summary>
     public partial class LibraryWorld
     {
         public Vector3 playerStart = new Vector3(0f, 0f, -1.6f);
-        public Vector3 deskSpot = new Vector3(0f, 0f, 1.25f);   // where the patron stands
+        public Vector3 deskSpot = new Vector3(0f, 0f, 1.25f);
         public Vector3 doorSpot = new Vector3(0f, 0f, 6.3f);
         public Transform root;
         public Transform deskBookSpot;
         public readonly Dictionary<string, BookObject> Books = new Dictionary<string, BookObject>();
-        /// <summary>The sign of each shelf (the tutorial points at it).</summary>
         public readonly Dictionary<Category, Transform> SignAnchors = new Dictionary<Category, Transform>();
-        /// <summary>The catalog terminal on the desk (the tutorial points at it).</summary>
         public Transform TerminalAnchor;
 
         static Material baseMaterial;
@@ -33,17 +24,13 @@ namespace TechLib
         static readonly Category[] rightShelves = { Category.ProgrammingLanguages, Category.Networking, Category.ITChallenge };
         static readonly float[] shelfZ = { -4.8f, 0f, 4.8f };
         const float BookW = 0.13f, BookH = 0.42f, BookD = 0.3f;
-        public const int BooksPerRow = 5;          // real books on each LEVELS row
-        public const float FirstSlotX = -1.4f;     // x of the left book on a row
-        public const float SlotSpacing = 0.7f;     // distance between two books
-        const int BoardCount = 5;                  // boards in each bookcase
+        public const int BooksPerRow = 5;
+        public const float FirstSlotX = -1.4f;
+        public const float SlotSpacing = 0.7f;
+        const int BoardCount = 5;
 
-        // ---------- material / primitive helpers ----------
-
-        /// <summary>Color tinted over the neutral pixel grain, so even plain props look hand-pixeled.</summary>
         public static Material MakeMat(Color color) { return MakeMat(PixelArt.Grain, color, Vector2.one); }
 
-        /// <summary>Pixel-art textured material (point filtered), cached by texture, tint and tiling.</summary>
         public static Material MakeMat(Texture2D tex, Color tint, Vector2 tiling)
         {
             string key = tex.name + "|" + ColorUtility.ToHtmlStringRGBA(tint) + "|" + tiling.x.ToString("0.##") + "x" + tiling.y.ToString("0.##");
@@ -51,8 +38,6 @@ namespace TechLib
             if (matCache.TryGetValue(key, out m) && m != null) return m;
             if (baseMaterial == null)
             {
-                // Resources/Materials/LitBase keeps the plain (no emission) Lit shader variant in builds.
-                // Without a material asset like it, a build keeps only the emission variant and plain surfaces render magenta.
                 baseMaterial = Resources.Load<Material>("Materials/LitBase");
             }
             if (baseMaterial == null)
@@ -63,7 +48,7 @@ namespace TechLib
             }
             m = new Material(baseMaterial);
             m.color = tint;
-            m.SetTexture("_BaseMap", PixelArt.ForWorld(tex));   // mipmapped copy: no shimmer at a distance
+            m.SetTexture("_BaseMap", PixelArt.ForWorld(tex));
             m.SetTextureScale("_BaseMap", tiling);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.12f);
             matCache[key] = m;
@@ -72,23 +57,16 @@ namespace TechLib
 
         static Vector2 AutoTiling(Vector3 scale)
         {
-            // ~32 texture pixels per meter for the 16 px grain
             return new Vector2(Mathf.Max(1f, Mathf.Round(Mathf.Max(scale.x, scale.z) * 2f)), Mathf.Max(1f, Mathf.Round(scale.y * 2f)));
         }
 
         static readonly Dictionary<string, Material> emissiveCache = new Dictionary<string, Material>();
 
-        /// <summary>
-        /// Glowing material, cached by colour and intensity: the same glow is one material for the whole room
-        /// (36 chandelier flames were 36 materials). Code that changes a glow at runtime uses renderer.material,
-        /// which makes its own copy.
-        /// </summary>
         public static Material MakeEmissive(Color color, float intensity)
         {
             string key = ColorUtility.ToHtmlStringRGBA(color) + "|" + intensity.ToString("0.###");
             Material m;
             if (emissiveCache.TryGetValue(key, out m) && m != null) return m;
-            // Resources/Materials/EmissiveBase keeps the emission shader variant in builds.
             var template = Resources.Load<Material>("Materials/EmissiveBase");
             m = template != null ? new Material(template) : new Material(MakeMat(color));
             m.color = color;
@@ -101,10 +79,6 @@ namespace TechLib
 
         static Mesh lowPolySphere;
 
-        /// <summary>
-        /// A sphere with 96 triangles. Unity's built-in sphere has 760, and the room has dozens of small ones
-        /// (candle flames, leaves, fish, a globe); with the pixel style the difference does not show.
-        /// </summary>
         static Mesh LowPolySphere()
         {
             if (lowPolySphere != null) return lowPolySphere;
@@ -192,17 +166,14 @@ namespace TechLib
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = color;
             tmp.rectTransform.sizeDelta = size;
-            UIKit.MatchMaterial(tmp);   // ink text without the dark outline stays sharp
+            UIKit.MatchMaterial(tmp);
             return tmp;
         }
-
-        // ---------- build ----------
 
         public void Build()
         {
             root = new GameObject("Library").transform;
 
-            // warm, golden-hour ambience like the branding art
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.72f, 0.58f, 0.42f);
             RenderSettings.ambientEquatorColor = new Color(0.58f, 0.42f, 0.27f);
@@ -221,17 +192,8 @@ namespace TechLib
             BatchStaticMeshes();
         }
 
-        /// <summary>
-        /// Merges the meshes that never move into static batches, so the room draws with far fewer draw calls.
-        /// Books, flames, clock hands and text change at runtime, so they stay separate.
-        /// Upgrades are built later (ApplyUpgrades) and are not part of the batches.
-        /// </summary>
         void BatchStaticMeshes() { BatchStaticMeshes(root, null); }
 
-        /// <summary>
-        /// Static-batches the meshes under one part of the room that never move. combined, when given,
-        /// collects the merged meshes, so a part that is built again (the upgrades) can free the old ones.
-        /// </summary>
         void BatchStaticMeshes(Transform under, List<Mesh> combined)
         {
             var moving = new HashSet<Transform>();
@@ -274,26 +236,19 @@ namespace TechLib
 
         void BuildRoom()
         {
-            // The big surfaces are built from tiles. The web build lights each object with at most 8 nearby lamps;
-            // one 16 m ceiling is reached by all the chandeliers, and the lamps that did not fit turned on and off
-            // as the camera moved. A tile is reached only by the lamps near it. Each tile has whole texture repeats,
-            // so the seams do not show. One invisible box per surface does the collisions.
             TiledBox("Floor", new Vector3(0f, -0.1f, 0f), new Vector3(16.4f, 0.2f, 14.4f), MakeMat(PixelArt.Planks, Color.white, new Vector2(4f, 4f)), 4, 4, true);
             TiledBox("Ceiling", new Vector3(0f, 3.7f, 0f), new Vector3(16.4f, 0.2f, 14.4f), MakeMat(PixelArt.WoodPanel, new Color(0.75f, 0.62f, 0.5f), new Vector2(2f, 2f)), 4, 4, true);
-            // ceiling beams
-            foreach (float bz in new[] { -6.2f, -2.4f, 2.4f, 6.2f })   // between the bookcases
+            foreach (float bz in new[] { -6.2f, -2.4f, 2.4f, 6.2f })
                 TiledBox("Beam", new Vector3(0f, 3.52f, bz), new Vector3(16f, 0.18f, 0.22f), MakeMat(PixelArt.Planks, new Color(0.75f, 0.6f, 0.5f), new Vector2(2f, 1f)), 4, 1, false);
 
             wallMaterials.Clear();
             WallPart("Wall Back", new Vector3(0f, 1.8f, -7.1f), new Vector3(16.4f, 3.7f, 0.2f), 4, 1);
             WallPart("Wall Left", new Vector3(-8.1f, 1.8f, 0f), new Vector3(0.2f, 3.7f, 14.4f), 1, 4);
             WallPart("Wall Right", new Vector3(8.1f, 1.8f, 0f), new Vector3(0.2f, 3.7f, 14.4f), 1, 4);
-            // front wall is split around the archway opening (x -1.05 .. 1.05)
             WallPart("Wall Front L", new Vector3(-4.65f, 1.8f, 7.1f), new Vector3(7.1f, 3.7f, 0.2f), 2, 1);
             WallPart("Wall Front R", new Vector3(4.65f, 1.8f, 7.1f), new Vector3(7.1f, 3.7f, 0.2f), 2, 1);
             defaultWallColor = Color.white;
 
-            // wainscoting (carved panels) + rail
             var panelTint = new Color(0.9f, 0.85f, 0.8f);
             TiledBox("Wainscot Back", new Vector3(0f, 0.5f, -6.98f), new Vector3(16f, 1f, 0.05f), MakeMat(PixelArt.WoodPanel, panelTint, new Vector2(4f, 1f)), 4, 1, false);
             BoxTex("Wainscot Front L", root, new Vector3(-4.6f, 0.5f, 6.98f), new Vector3(6.8f, 1f, 0.05f), PixelArt.WoodPanel, panelTint, new Vector2(7f, 1f));
@@ -303,32 +258,24 @@ namespace TechLib
             Box("Rail Back", root, new Vector3(0f, 1.02f, -6.95f), new Vector3(16f, 0.06f, 0.08f), PixelArt.WoodDark, false);
 
             BuildArchway();
-            // invisible wall across the archway: patrons walk out through it (they move without physics), the player cannot
             var blocker = new GameObject("Archway Blocker").AddComponent<BoxCollider>();
             blocker.transform.SetParent(root, false);
             blocker.transform.localPosition = new Vector3(0f, 1.6f, 7.0f);
             blocker.size = new Vector3(2.6f, 3.4f, 0.3f);
             foreach (float x in new[] { -4.2f, 4.2f }) BuildArchedWindow(x);
 
-            // Rugs: red carpet with gold border (like the reference reading room)
             BoxTex("Rug Border", root, new Vector3(0f, 0.006f, 3.4f), new Vector3(4.2f, 0.01f, 5.8f), PixelArt.CarpetBorder, Color.white, new Vector2(8f, 11f));
             rugRenderer = BoxTex("Rug", root, new Vector3(0f, 0.01f, 3.4f), new Vector3(3.8f, 0.012f, 5.4f), PixelArt.Carpet, Color.white, new Vector2(3.8f, 5.4f)).GetComponent<Renderer>();
             BoxTex("Desk Rug", root, new Vector3(0f, 0.01f, -1.6f), new Vector3(3.4f, 0.012f, 1.6f), PixelArt.Carpet, new Color(0.85f, 0.8f, 0.8f), new Vector2(3.4f, 1.6f));
         }
 
-        /// <summary>A wall built from tiles (see BuildRoom). All tiles of a wall share one material instance, so wall themes tint them all.</summary>
         void WallPart(string name, Vector3 pos, Vector3 scale, int tilesX, int tilesZ)
         {
-            // each tile: 2 x 2 plaster repeats (about 2 m wide, as before)
             var mat = new Material(MakeMat(PixelArt.Plaster, Color.white, new Vector2(2f, 2f)));
             TiledBox(name, pos, scale, mat, tilesX, tilesZ, true);
             wallMaterials.Add(mat);
         }
 
-        /// <summary>
-        /// A box made of tilesX x tilesZ equal tiles (visual only), plus one invisible full-size collider when collider is true.
-        /// The material's tiling is for one tile.
-        /// </summary>
         void TiledBox(string name, Vector3 center, Vector3 size, Material mat, int tilesX, int tilesZ, bool collider)
         {
             var group = new GameObject(name).transform;
@@ -348,7 +295,6 @@ namespace TechLib
             }
         }
 
-        /// <summary>Grand stone archway over the entrance with the reference corridor art glowing behind it.</summary>
         void BuildArchway()
         {
             var stone = PixelArt.Stone;
@@ -366,11 +312,9 @@ namespace TechLib
                 seg.transform.localRotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg - 90f);
             }
             Box("Keystone", root, new Vector3(0f, colTop + R + 0.2f, z - 0.05f), new Vector3(0.3f, 0.42f, 0.5f), PixelArt.Gold, false);
-            // fill above the arch up to the ceiling
             BoxTex("Arch Spandrel", root, new Vector3(0f, 3.25f, 7.1f), new Vector3(2.4f, 0.9f, 0.2f), PixelArt.Stone, new Color(0.9f, 0.85f, 0.8f), new Vector2(3f, 1f));
             for (int s = 0; s < 4; s++)
             {
-                // stepped corners between the rectangular opening and the round arch (pixel staircase)
                 float y = colTop + R * (0.35f + s * 0.18f);
                 float half = Mathf.Sqrt(Mathf.Max(0f, R * R - (y - colTop) * (y - colTop)));
                 float w = (1.05f - half) + 0.02f;
@@ -378,7 +322,6 @@ namespace TechLib
                 BoxTex("Arch Corner", root, new Vector3(1.05f - w * 0.5f + 0.01f, y + 0.09f, 7.0f), new Vector3(w, 0.2f, 0.18f), stone, Color.white, Vector2.one);
             }
 
-            // corridor backdrop: the branding art (Resources/Art/LibraryArch) seen through the arch
             var art = Resources.Load<Texture2D>("Art/LibraryArch");
             var back = Prim(PrimitiveType.Quad, "Corridor", root, new Vector3(0f, (colTop + R) * 0.5f, 7.08f), new Vector3(2.1f, colTop + R, 1f), null);
             back.transform.localRotation = Quaternion.identity;
@@ -398,10 +341,8 @@ namespace TechLib
             }
             else m = MakeEmissive(PixelArt.Glow, 1f);
             back.GetComponent<Renderer>().sharedMaterial = m;
-            // the quad faces -z (towards the room) by default
         }
 
-        /// <summary>Tall arched window with mullions, golden sky and a soft light shaft.</summary>
         void BuildArchedWindow(float x)
         {
             const float z = -6.97f, bottom = 0.95f, top = 2.55f, half = 0.8f;
@@ -409,7 +350,6 @@ namespace TechLib
             sky.SetTexture("_BaseMap", PixelArt.ForWorld(PixelArt.WindowSky));
             sky.SetTexture("_EmissionMap", PixelArt.ForWorld(PixelArt.WindowSky));
             var pane = Prim(PrimitiveType.Cube, "Window", root, new Vector3(x, (bottom + top) * 0.5f, z), new Vector3(half * 2f, top - bottom, 0.04f), sky);
-            // arched top as stacked strips (pixel staircase)
             for (int s = 0; s < 5; s++)
             {
                 float y0 = s * 0.16f;
@@ -424,7 +364,6 @@ namespace TechLib
             Box("Frame L", root, new Vector3(x - half - 0.06f, (bottom + top) * 0.5f, z + 0.02f), new Vector3(0.12f, top - bottom, 0.08f), frameC, false);
             Box("Frame R", root, new Vector3(x + half + 0.06f, (bottom + top) * 0.5f, z + 0.02f), new Vector3(0.12f, top - bottom, 0.08f), frameC, false);
 
-            // light shaft: additive transparent quad from the window down onto the floor
             var shaftTemplate = Resources.Load<Material>("Materials/LightShaft");
             if (shaftTemplate != null)
             {
@@ -463,7 +402,6 @@ namespace TechLib
                 }
             }
 
-            // catalog terminal
             var monitor = Box("Catalog Terminal", deskRoot, new Vector3(-1.0f, 1.38f, -0.1f), new Vector3(0.72f, 0.48f, 0.06f), new Color(0.06f, 0.08f, 0.12f));
             monitor.AddComponent<CatalogTerminal>();
             TerminalAnchor = monitor.transform;
@@ -474,22 +412,19 @@ namespace TechLib
             Box("Stand", deskRoot, new Vector3(-1.0f, 1.12f, -0.08f), new Vector3(0.1f, 0.14f, 0.08f), new Color(0.1f, 0.1f, 0.12f), false);
             Box("Keyboard", deskRoot, new Vector3(-1.0f, 1.065f, -0.36f), new Vector3(0.5f, 0.025f, 0.16f), new Color(0.15f, 0.15f, 0.18f), false);
 
-            // props
             Box("Stamp Pad", deskRoot, new Vector3(1.1f, 1.07f, -0.3f), new Vector3(0.22f, 0.04f, 0.15f), new Color(0.6f, 0.12f, 0.12f), false);
             Prim(PrimitiveType.Cylinder, "Bell Base", deskRoot, new Vector3(1.45f, 1.06f, 0.2f), new Vector3(0.12f, 0.01f, 0.12f), MakeMat(new Color(0.2f, 0.2f, 0.22f)));
             Prim(PrimitiveType.Sphere, "Bell", deskRoot, new Vector3(1.45f, 1.09f, 0.2f), new Vector3(0.1f, 0.07f, 0.1f), MakeMat(new Color(0.85f, 0.7f, 0.3f)));
             for (int i = 0; i < 4; i++)
                 Box("Stack Book", deskRoot, new Vector3(1.4f, 1.08f + i * 0.055f, -0.25f), new Vector3(0.32f, 0.05f, 0.24f),
                     Color.HSVToRGB(i * 0.21f % 1f, 0.5f, 0.7f), false);
-            // desk lamp
             lampBase = Prim(PrimitiveType.Cylinder, "Lamp Base", deskRoot, new Vector3(0.75f, 1.06f, 0.25f), new Vector3(0.16f, 0.01f, 0.16f), MakeMat(new Color(0.12f, 0.3f, 0.2f))).GetComponent<Renderer>();
             Prim(PrimitiveType.Cylinder, "Lamp Pole", deskRoot, new Vector3(0.75f, 1.25f, 0.25f), new Vector3(0.02f, 0.2f, 0.02f), MakeMat(new Color(0.8f, 0.68f, 0.3f)));
-            // fabric lampshade (cone-like: a wide lower ring and a narrower top) over a glowing bulb
             var shade = Prim(PrimitiveType.Cylinder, "Lamp Shade", deskRoot, new Vector3(0.75f, 1.47f, 0.2f), new Vector3(0.24f, 0.06f, 0.24f), MakeMat(PixelArt.Hex("e7d3a6")));
             Prim(PrimitiveType.Cylinder, "Lamp Shade Top", deskRoot, new Vector3(0.75f, 1.54f, 0.2f), new Vector3(0.17f, 0.03f, 0.17f), MakeMat(PixelArt.Hex("d9c08a")));
             Prim(PrimitiveType.Cylinder, "Lamp Shade Rim", deskRoot, new Vector3(0.75f, 1.41f, 0.2f), new Vector3(0.25f, 0.008f, 0.25f), MakeMat(PixelArt.WoodDark));
             var bulb = Prim(PrimitiveType.Sphere, "Lamp Bulb", deskRoot, new Vector3(0.75f, 1.4f, 0.2f), Vector3.one * 0.07f, MakeEmissive(new Color(1f, 0.85f, 0.5f), 2.2f));
-            lampShade = bulb.GetComponent<Renderer>();   // the glowing part (the Golden Lamp upgrade changes its glow)
+            lampShade = bulb.GetComponent<Renderer>();
             var lamp = new GameObject("Desk Lamp Light").AddComponent<Light>();
             deskLamp = lamp;
             lamp.type = LightType.Point;
@@ -499,7 +434,6 @@ namespace TechLib
             lamp.transform.SetParent(shade.transform.parent, false);
             lamp.transform.localPosition = new Vector3(0.75f, 1.35f, 0.1f);
 
-            // where a handed-over book is placed
             deskBookSpot = new GameObject("Book Spot").transform;
             deskBookSpot.SetParent(deskRoot, false);
             deskBookSpot.localPosition = new Vector3(0.2f, 1.05f + BookW * 0.5f, 0.15f);
@@ -513,8 +447,6 @@ namespace TechLib
             shelf.position = pos;
             shelf.rotation = Quaternion.Euler(0f, yRotation, 0f);
 
-            // Local +z points into the wall; books and spines face local -z (the room).
-            // Tall carved bookcase (floor to near the ceiling) like the branding art.
             var body = BoxTex("Body", shelf, new Vector3(0f, 1.6f, 0.05f), new Vector3(3.6f, 3.2f, 0.5f), PixelArt.WoodPanel, new Color(0.8f, 0.7f, 0.65f), new Vector2(4f, 4f), true);
             body.AddComponent<ShelfSign>().category = category;
             foreach (float sx in new[] { -1.84f, 1.84f })
@@ -527,17 +459,15 @@ namespace TechLib
             BoxTex("Plinth", shelf, new Vector3(0f, 0.04f, -0.14f), new Vector3(3.7f, 0.08f, 0.66f), PixelArt.Planks, new Color(0.6f, 0.5f, 0.4f), new Vector2(4f, 1f));
 
             var topics = TopicDatabase.ByCategory(category);
-            float[] slots = { FirstSlotX, -0.7f, 0f, 0.7f, 1.4f };   // BooksPerRow slots, SlotSpacing apart
+            float[] slots = { FirstSlotX, -0.7f, 0f, 0.7f, 1.4f };
 
             for (int row = 0; row < BoardCount; row++)
             {
                 float y = 0.35f + row * 0.6f;
                 BoxTex("Board", shelf, new Vector3(0f, y - 0.28f, -0.14f), new Vector3(3.6f, 0.05f, 0.62f), PixelArt.Planks, Color.white, new Vector2(4f, 1f));
-                // a whole row of pixel-art spines on one textured panel (replaces hundreds of filler boxes)
-                BoxTex("Book Row", shelf, new Vector3(0f, y - 0.03f, -0.235f), new Vector3(3.5f, 0.48f, 0.07f),   // front at -0.27, clear of the body face (-0.2): no z-fighting
-                    PixelArt.BookRow((int)category * 10 + row), new Color(0.72f, 0.68f, 0.64f), new Vector2(2f, 1f));   // darker, so the real books stand out
+                BoxTex("Book Row", shelf, new Vector3(0f, y - 0.03f, -0.235f), new Vector3(3.5f, 0.48f, 0.07f),
+                    PixelArt.BookRow((int)category * 10 + row), new Color(0.72f, 0.68f, 0.64f), new Vector2(2f, 1f));
 
-                // Row 2 (eye level) holds levels 1-5, row 1 holds levels 6-10.
                 bool topicRow = row == 1 || row == 2;
                 int firstTopic = row == 2 ? 0 : 5;
                 if (topicRow)
@@ -549,15 +479,12 @@ namespace TechLib
                     }
                 if (topicRow)
                 {
-                    // small brass tag on the front edge of the board: which levels this row holds
                     Box("Level Tag", shelf, new Vector3(-1.55f, y - 0.335f, -0.46f), new Vector3(0.42f, 0.09f, 0.02f), PixelArt.GoldDark, false);
                     var tag = Text3D(shelf, row == 2 ? "LEVELS 1-5" : "LEVELS 6-10", new Vector3(-1.55f, y - 0.335f, -0.472f), Quaternion.identity, new Vector2(0.4f, 0.08f), 0.5f, PixelArt.Ink);
                     tag.textWrappingMode = TextWrappingModes.NoWrap;
                 }
             }
 
-            // brass plaque on the crown
-            // big brass sign hung on the FRONT of the crown, tilted down toward the player, so it reads from the floor
             var signRoot = new GameObject("Sign").transform;
             signRoot.SetParent(shelf, false);
             signRoot.localPosition = new Vector3(0f, 3.3f, -0.53f);
@@ -569,7 +496,6 @@ namespace TechLib
             sign.textWrappingMode = TextWrappingModes.NoWrap;
             sign.fontStyle = FontStyles.Bold;
             SignAnchors[category] = signRoot;
-            // category color ribbon so shelves stay easy to tell apart
             Box("Ribbon", shelf, new Vector3(0f, 3.28f, -0.5f), new Vector3(2.5f, 0.06f, 0.02f), category.ShelfColor(), false);
         }
 
@@ -585,8 +511,6 @@ namespace TechLib
             var col = go.AddComponent<BoxCollider>();
             col.size = new Vector3(BookW, BookH, BookD);
 
-            // leather cover in the bright category colour (the real books must stand out from the painted spine rows),
-            // with a gold band at the top of the spine
             var cover = Color.Lerp(Color.Lerp(topic.Category.ShelfColor(), Color.white, 0.1f), Color.black, (topic.Level % 3) * 0.06f);
             Prim(PrimitiveType.Cube, "Cover", go.transform, Vector3.zero, new Vector3(BookW, BookH, BookD), MakeMat(PixelArt.BookCover(cover), Color.white, Vector2.one));
             Prim(PrimitiveType.Cube, "Pages", go.transform, new Vector3(0f, 0f, 0.012f), new Vector3(BookW * 0.86f, BookH * 0.94f, BookD * 0.94f), MakeMat(PixelArt.ParchmentTex, Color.white, Vector2.one));
@@ -611,7 +535,6 @@ namespace TechLib
 
         void BuildDecor()
         {
-            // Reading tables with chairs on both sides of the patron path
             foreach (float x in new[] { -3.4f, 3.4f })
             {
                 var table = new GameObject("Reading Table").transform;
@@ -629,7 +552,6 @@ namespace TechLib
                         foreach (var lz in new[] { -0.42f, 0.42f })
                             Box("Leg", table, new Vector3(lx, 0.37f, lz), new Vector3(0.08f, 0.74f, 0.08f), PixelArt.WoodDark, false);
                 }
-                // stacked books, like the reference reading desk
                 for (int b = 0; b < 4; b++)
                 {
                     var stackCol = new[] { PixelArt.Teal, PixelArt.Cream, PixelArt.Red, PixelArt.Navy }[b];
@@ -637,7 +559,6 @@ namespace TechLib
                     bk.transform.localRotation = Quaternion.Euler(0f, b * 7f - 10f, 0f);
                 }
                 if (x < 0f) BuildGlobe(table, new Vector3(0.3f, 0.79f, -0.3f));
-                // open book + green banker's lamp
                 Box("Open Page L", table, new Vector3(-0.18f, 0.8f, 0.05f), new Vector3(0.3f, 0.015f, 0.4f), new Color(0.96f, 0.93f, 0.84f), false).transform.localRotation = Quaternion.Euler(0f, 0f, 6f);
                 Box("Open Page R", table, new Vector3(0.12f, 0.8f, 0.05f), new Vector3(0.3f, 0.015f, 0.4f), new Color(0.96f, 0.93f, 0.84f), false).transform.localRotation = Quaternion.Euler(0f, 0f, -6f);
                 Box("Lamp Base", table, new Vector3(0.65f, 0.8f, -0.25f), new Vector3(0.18f, 0.03f, 0.12f), new Color(0.8f, 0.68f, 0.3f), false);
@@ -656,12 +577,9 @@ namespace TechLib
                     BuildChair(table, new Vector3(-0.4f, 0f, cz), cz > 0 ? 180f : 0f);
             }
 
-            // Plants
-            foreach (var p in new[] { new Vector3(-1.8f, 0f, 6.4f), new Vector3(1.8f, 0f, 6.4f), new Vector3(-6.3f, 0f, -6.55f), new Vector3(6.3f, 0f, -6.55f), new Vector3(-6.3f, 0f, 6.55f), new Vector3(6.3f, 0f, 6.55f) })   // clear of the shelf ends
+            foreach (var p in new[] { new Vector3(-1.8f, 0f, 6.4f), new Vector3(1.8f, 0f, 6.4f), new Vector3(-6.3f, 0f, -6.55f), new Vector3(6.3f, 0f, -6.55f), new Vector3(-6.3f, 0f, 6.55f), new Vector3(6.3f, 0f, 6.55f) })
                 BuildPlant(p);
 
-            // Posters
-            // Posters: readable side faces local -z, so front-wall posters use 0 and back-wall posters 180.
             BuildPoster(new Vector3(-4.2f, 1.9f, 6.94f), 0f, "CTRL + S\n<size=55%>Save early, save often</size>", new Color(0.2f, 0.45f, 0.75f));
             BuildPoster(new Vector3(4.2f, 1.9f, 6.94f), 0f, "There's no place\nlike 127.0.0.1", new Color(0.65f, 0.25f, 0.3f));
             BuildPoster(new Vector3(-1.2f, 2.1f, -6.94f), 180f, "Comment\nyour\ncode.", new Color(0.2f, 0.55f, 0.35f));
@@ -669,7 +587,6 @@ namespace TechLib
 
             BuildShopBoard();
 
-            // Wall clock beside the archway (face and hands point at the room, local -z)
             var clock = new GameObject("Clock").transform;
             clock.SetParent(root, false);
             clock.localPosition = new Vector3(-2.7f, 2.75f, 6.95f);
@@ -745,7 +662,6 @@ namespace TechLib
             poster.SetParent(root, false);
             poster.localPosition = pos;
             poster.localRotation = Quaternion.Euler(0f, yRot, 0f);
-            // the poster's readable side faces local -z; the wall is behind it. Parchment with a coloured header band.
             BoxTex("Frame", poster, new Vector3(0f, 0f, 0.01f), new Vector3(1.1f, 1.4f, 0.03f), PixelArt.WoodPanel, Color.white, Vector2.one);
             BoxTex("Paper", poster, new Vector3(0f, 0f, -0.01f), new Vector3(0.96f, 1.26f, 0.01f), PixelArt.ParchmentTex, Color.white, new Vector2(1f, 1.3f));
             Box("Band", poster, new Vector3(0f, 0.52f, -0.017f), new Vector3(0.96f, 0.12f, 0.005f), Color.Lerp(color, PixelArt.WoodMid, 0.3f), false);
@@ -763,7 +679,6 @@ namespace TechLib
             sun.transform.rotation = Quaternion.Euler(40f, 20f, 0f);
             sun.transform.SetParent(root, true);
 
-            // ring chandeliers with candles (after the reference reading room)
             var lampPositions = new[] { new Vector3(0f, 3.0f, 0f), new Vector3(0f, 3.0f, 4.2f), new Vector3(-4.5f, 3.0f, -1.2f), new Vector3(4.5f, 3.0f, -1.2f), new Vector3(-4.5f, 3.0f, 3.9f), new Vector3(4.5f, 3.0f, 3.9f) };
             var gold = MakeMat(PixelArt.GoldDark);
             var wax = MakeMat(PixelArt.Cream);
@@ -800,10 +715,10 @@ namespace TechLib
 
                 var l = new GameObject("Candle Light").AddComponent<Light>();
                 l.type = LightType.Point;
-                l.range = 6f;    // smaller range: fewer lights reach each object
+                l.range = 6f;
                 l.intensity = 4f;
                 l.color = new Color(1f, 0.72f, 0.42f);
-                l.shadows = LightShadows.None;   // a point-light shadow draws the room 6 more times each frame
+                l.shadows = LightShadows.None;
                 l.transform.SetParent(ch, false);
                 l.transform.localPosition = new Vector3(0f, -0.1f, 0f);
                 flicker.fireLight = l;
@@ -821,16 +736,11 @@ namespace TechLib
             volume.priority = 10f;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
 
-            // Only override the parameters we set (overriding everything breaks Bloom's defaults).
-            // Golden-hour grade to match the branding art: warm filter, lifted warm shadows, soft glow.
             var bloom = profile.Add<Bloom>();
-            // threshold above 1 so normal-brightness text and paper don't glow (a glow halo blurs letters);
-            // lamps, flames and the lantern are emissive (2-4) and still bloom
             bloom.threshold.Override(1.1f);
             bloom.intensity.Override(0.75f);
             bloom.scatter.Override(0.65f);
             bloom.tint.Override(new Color(1f, 0.82f, 0.55f));
-            // cheaper glow: start from a smaller image (a quarter on phones and tablets)
             bloom.highQualityFiltering.Override(false);
             bool touch = TouchInput.Active || Application.isMobilePlatform;
             bloom.downscale.Override(touch ? BloomDownscaleMode.Quarter : BloomDownscaleMode.Half);
@@ -839,11 +749,11 @@ namespace TechLib
             tone.mode.Override(TonemappingMode.ACES);
 
             var wb = profile.Add<WhiteBalance>();
-            wb.temperature.Override(12f);   // warm, but books, faces and clothes keep their own colours
+            wb.temperature.Override(12f);
             wb.tint.Override(4f);
 
             var color = profile.Add<ColorAdjustments>();
-            color.postExposure.Override(0.6f);   // a little brighter: books and signs read better
+            color.postExposure.Override(0.6f);
             color.contrast.Override(14f);
             color.saturation.Override(0f);
             color.colorFilter.Override(new Color(1f, 0.95f, 0.86f));

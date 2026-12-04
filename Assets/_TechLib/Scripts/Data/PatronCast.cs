@@ -15,16 +15,12 @@ namespace TechLib
         Wrinkles = 32768
     }
 
-    /// <summary>
-    /// One member of the library's regular cast. Name, gender, role, look and voice always go together,
-    /// so players learn to recognize each patron when they come back.
-    /// </summary>
     public class PatronCharacter
     {
         public string Name;
         public bool Girl;
-        public PatronRole Role;   // same order as PatronProfiles.All
-        public string Title;      // shown under the name, for example "BSIT 2nd year"
+        public PatronRole Role;
+        public string Title;
         public float Height = 1f;
 
         public Color Skin, HairColor, TopColor, BottomColor, PropColor;
@@ -34,7 +30,7 @@ namespace TechLib
         public Prop Props;
 
         public string Greeting, Ask, Thanks;
-        public string RightBook, GotIt, Happy;   // the right book, after the answer, on the summary screen
+        public string RightBook, GotIt, Happy;
         public string[] Openers;
 
         public bool Has(Prop p) { return (Props & p) != 0; }
@@ -45,18 +41,14 @@ namespace TechLib
         }
     }
 
-    /// <summary>The regular patrons of the Tech Library: students, teachers, IT workers and curious visitors.</summary>
     public static class PatronCast
     {
         const PatronRole Student = PatronRole.Student, Visitor = PatronRole.Visitor, Teacher = PatronRole.Teacher, Pro = PatronRole.Pro;
 
-        // skin tones, from light to dark
         static readonly Color Light = PixelArt.Hex("f2cba6"), Fair = PixelArt.Hex("e6b088"), Morena = PixelArt.Hex("c68a5e"),
             Tan = PixelArt.Hex("a96d45"), Deep = PixelArt.Hex("7d4c2e");
-        // hair
         static readonly Color Black = PixelArt.Hex("17110d"), DarkBrown = PixelArt.Hex("33200f"), Brown = PixelArt.Hex("553318"),
             Auburn = PixelArt.Hex("6b2a17"), Grey = PixelArt.Hex("bdb6ad");
-        // clothes (cool and neutral colours, so patrons stand out from the warm room)
         static readonly Color UniformWhite = PixelArt.Hex("eeeae2"), Navy = PixelArt.Hex("1f2a4a"), Slate = PixelArt.Hex("3b4250"),
             Teal = PixelArt.Hex("1f6b70"), Forest = PixelArt.Hex("2d5a3a"), Plum = PixelArt.Hex("5e2c55"), Sky = PixelArt.Hex("5b8fc9"),
             Charcoal = PixelArt.Hex("2a2b30"), Denim = PixelArt.Hex("35507a"), Rose = PixelArt.Hex("c4566e"), Mint = PixelArt.Hex("7fbf9f"),
@@ -64,7 +56,6 @@ namespace TechLib
 
         public static readonly PatronCharacter[] All =
         {
-            // ---------- students ----------
             new PatronCharacter
             {
                 Name = "Shintaro", Role = Student, Title = "BSIT 2nd year",
@@ -116,7 +107,6 @@ namespace TechLib
                 Openers = new[] { "Hi po! Our capstone defense is next week.", "Hello po! The panel asked about this in our pre-defense.", "Good evening po! I need this for our documentation." }
             },
 
-            // ---------- curious visitors ----------
             new PatronCharacter
             {
                 Name = "Anne", Girl = true, Role = Visitor, Title = "Office worker",
@@ -158,7 +148,6 @@ namespace TechLib
                 Openers = new[] { "Yo! My stream keeps lagging and I want to know why.", "Hey! My chat asked me about this live.", "Hi! I'm building my own gaming PC." }
             },
 
-            // ---------- teachers ----------
             new PatronCharacter
             {
                 Name = "Grace", Girl = true, Role = Teacher, Title = "Ma'am Grace, IT instructor",
@@ -180,7 +169,6 @@ namespace TechLib
                 Openers = new[] { "Good morning. I'm writing a long exam for my programming class.", "Hello. I want a better example for my lecture.", "Hi. My students got this wrong in the last quiz." }
             },
 
-            // ---------- IT professionals ----------
             new PatronCharacter
             {
                 Name = "Paul", Role = Pro, Title = "Network engineer",
@@ -215,11 +203,7 @@ namespace TechLib
 
         static readonly Dictionary<PatronRole, List<PatronCharacter>> byRole = new Dictionary<PatronRole, List<PatronCharacter>>();
 
-        /// <summary>
-        /// The patron for this visit. The role comes from the save (PatronProfiles.Pick); the member of that role
-        /// steps with every patron, so the same face does not come twice in a row.
-        /// </summary>
-        const int CycleStep = 3;   // each new round starts 3 faces later, so the order feels new
+        const int CycleStep = 3;
 
         public static PatronCharacter For(PatronRole role, int topicIndex, int cycle)
         {

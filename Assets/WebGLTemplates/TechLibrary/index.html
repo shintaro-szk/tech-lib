@@ -10,16 +10,15 @@
   <title>{{{ PRODUCT_NAME }}}</title>
   <style>
     :root {
-      --page-bg: #1e1108;      /* PixelArt.Outline */
-      --panel-bg: #2e1a0c;     /* PixelArt.WoodDeep */
-      --rim: #c08245;          /* PixelArt.WoodRim */
-      --accent: #f2b84b;       /* PixelArt.Gold */
-      --text: #f6dfa8;         /* PixelArt.Cream */
-      --muted: #c9a66a;        /* PixelArt.ParchmentDark */
+      --page-bg: #1e1108;
+      --panel-bg: #2e1a0c;
+      --rim: #c08245;
+      --accent: #f2b84b;
+      --text: #f6dfa8;
+      --muted: #c9a66a;
     }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--page-bg);
-      /* touch screens: swipes control the game, so the page must not scroll, zoom or select text */
       touch-action: none; overscroll-behavior: none;
       -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
@@ -32,7 +31,6 @@
       font: 18px/1.4 Consolas, "Courier New", monospace; padding: 24px;
     }
     #rotate strong { color: var(--accent); font-size: 22px; letter-spacing: 2px; }
-    /* the game is wide: on a touch device held upright, ask the player to turn it */
     @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
     #loading {
       position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -48,7 +46,6 @@
     #loading.error #status { color: var(--text); }
     #tap { margin-top: 8px; font-size: 13px; color: var(--accent); }
     :fullscreen #tap, :-webkit-full-screen #tap { display: none; }
-    /* the whole page is fullscreen: keep the canvas filling it */
     html:fullscreen, html:-webkit-full-screen { width: 100%; height: 100%; background: var(--page-bg); }
   </style>
 </head>
@@ -89,22 +86,16 @@
       companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
       productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
       productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-      // limit the canvas to 2 real pixels per CSS pixel: a 3x phone screen or a 150 % desktop scale
-      // otherwise makes the game draw many more pixels than the eye can see
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     };
 
-    // Fullscreen for the WHOLE PAGE (not only the canvas): Unity's hidden text box for the phone keyboard
-    // is outside the canvas, and it must be inside the fullscreen area, or the keyboard does not open.
-    // A browser allows fullscreen only after a tap, click or key. The first one, also on this loading
-    // screen, enters fullscreen when the setting is On (the game keeps techlib.fullscreen up to date).
     var techLibFullscreen = window.techLibFullscreen = {
       want: (function () { try { return localStorage.getItem("techlib.fullscreen") !== "0"; } catch (e) { return true; } })(),
       enter: function () {
         if (!techLibFullscreen.want || document.fullscreenElement || document.webkitFullscreenElement) return;
         var el = document.documentElement;
         var req = el.requestFullscreen || el.webkitRequestFullscreen;
-        if (!req) return;   // for example Safari on iPhone: no fullscreen for web pages
+        if (!req) return;
         try {
           var p = req.call(el, { navigationUI: "hide" });
           if (p && p.catch) p.catch(function () {});
@@ -117,15 +108,11 @@
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") techLibFullscreen.enter();
     }, true);
-    // phones: keep landscape while fullscreen (where the browser supports it)
     document.addEventListener("fullscreenchange", function () {
       if (!document.fullscreenElement || !screen.orientation || !screen.orientation.lock) return;
       if (window.matchMedia("(pointer: coarse)").matches) screen.orientation.lock("landscape").catch(function () {});
     });
 
-    // In fullscreen, ask the browser to send Esc to the game (Keyboard Lock API, Chrome and Edge).
-    // Then one Esc press pauses the game and the page stays fullscreen. Holding Esc still leaves fullscreen.
-    // Other browsers leave fullscreen on Esc; the game goes back to fullscreen on the next click.
     document.addEventListener("fullscreenchange", function () {
       var kb = navigator.keyboard;
       if (!kb || !kb.lock) return;

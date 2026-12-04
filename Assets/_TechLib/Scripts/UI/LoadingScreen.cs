@@ -5,10 +5,6 @@ using UnityEngine.UI;
 
 namespace TechLib
 {
-    /// <summary>
-    /// Archway loading screen that lives on its own DontDestroyOnLoad canvas, loads a scene and fades
-    /// itself out afterwards. Running here (not on the menu object) means the scene change can't stop it.
-    /// </summary>
     public class LoadingScreen : MonoBehaviour
     {
         const float MinShowTime = 0.8f;
@@ -50,7 +46,6 @@ namespace TechLib
             var group = gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = true;
 
-            // fade in
             for (float t = 0f; t < 0.3f; t += Time.unscaledDeltaTime)
             {
                 group.alpha = t / 0.3f;
@@ -67,7 +62,6 @@ namespace TechLib
                 waited += Time.unscaledDeltaTime;
                 yield return null;
             }
-            // let the new scene build its first frame before revealing it
             yield return null;
             yield return null;
 

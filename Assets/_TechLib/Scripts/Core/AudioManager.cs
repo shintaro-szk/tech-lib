@@ -5,11 +5,6 @@ namespace TechLib
 {
     public enum Sfx { Click, PageTurn, Pickup, Place, Chime, Footstep, Correct, Wrong, Coin, Fanfare }
 
-    /// <summary>
-    /// Plays music and sound effects. Every clip is synthesized in C# at startup, so the game has sound
-    /// without imported audio files. To use real recordings, put AudioClips in Resources/Audio named after
-    /// the Sfx value (e.g. "PageTurn") or "Music"; those override the synthesized ones.
-    /// </summary>
     public class AudioManager : MonoBehaviour
     {
         const int Rate = 44100;
@@ -82,8 +77,6 @@ namespace TechLib
 
         static AudioClip Load(string name) { return Resources.Load<AudioClip>("Audio/" + name); }
 
-        // ---------- synthesis ----------
-
         static AudioClip Make(string name, float[] samples)
         {
             var clip = AudioClip.Create(name, samples.Length, 1, Rate, false);
@@ -155,7 +148,6 @@ namespace TechLib
             return Make(name, s);
         }
 
-        /// <summary>A soft, slow chord progression (Cmaj7 - Am7 - Fmaj7 - G6) as a seamless loop.</summary>
         static AudioClip AmbientMusic()
         {
             float[][] chords =
@@ -180,7 +172,6 @@ namespace TechLib
                         v += Mathf.Sin(2f * Mathf.PI * f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * f * 2f * t) * 0.12f;
                     v *= 0.045f * env;
 
-                    // gentle plucked melody, two notes per chord
                     float noteLen = chordLen / 2f;
                     int ni = (c * 2 + (int)(t / noteLen)) % melody.Length;
                     float nt = t % noteLen;

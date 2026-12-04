@@ -3,33 +3,30 @@ using UnityEngine;
 
 namespace TechLib
 {
-    /// <summary>A physical book on a shelf that represents one topic.</summary>
     public class BookObject : MonoBehaviour, IInteractable
     {
-        public const int UpperRow = 1;   // eye level: levels 1-5
-        public const int LowerRow = 2;   // levels 6-10
-        const float PullSpeed = 8f;      // how fast the looked-at book slides out
+        public const int UpperRow = 1;
+        public const int LowerRow = 2;
+        const float PullSpeed = 8f;
         const float PullDistance = 0.05f;
 
         public TopicData Topic;
         public Transform HomeParent;
         public Vector3 HomeLocalPos;
         public Quaternion HomeLocalRot;
-        public int ShelfRow;   // UpperRow or LowerRow (for the catalog hint)
+        public int ShelfRow;
 
-        public Renderer Band;                       // gold band on the spine; glows while the player looks at the book
+        public Renderer Band;
         public Material BandNormal, BandGlow;
 
         Collider col;
         Coroutine moving;
         bool highlighted;
-        float pull;   // 0 = on the shelf, 1 = pulled out a little toward the player
+        float pull;
 
         public bool AtHome { get; private set; } = true;
 
         void Awake() { col = GetComponent<Collider>(); }
-
-        // ---------- IInteractable ----------
 
         public string Prompt(LibraryGame game)
         {
@@ -41,7 +38,6 @@ namespace TechLib
             if (AtHome) game.PickUp(this);
         }
 
-        /// <summary>The book the crosshair is on slides out a little and its gold band glows.</summary>
         public void SetHighlight(bool on)
         {
             if (highlighted == on) return;
@@ -55,7 +51,7 @@ namespace TechLib
             float target = highlighted ? 1f : 0f;
             if (pull == target) return;
             pull = Mathf.MoveTowards(pull, target, Time.deltaTime * PullSpeed);
-            transform.localPosition = HomeLocalPos + new Vector3(0f, 0f, -PullDistance * pull);   // local -z faces the room
+            transform.localPosition = HomeLocalPos + new Vector3(0f, 0f, -PullDistance * pull);
         }
 
         public void MoveTo(Transform parent, Vector3 localPos, Quaternion localRot, float duration = 0.3f, bool home = false)
@@ -99,7 +95,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>Rotates clock hands to the real local time.</summary>
     public class WallClock : MonoBehaviour
     {
         public Transform hourHand, minuteHand;
@@ -114,7 +109,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>Keeps world-space labels facing the camera.</summary>
     public class Billboard : MonoBehaviour
     {
         void LateUpdate()

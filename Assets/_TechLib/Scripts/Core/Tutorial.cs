@@ -3,30 +3,23 @@ using UnityEngine;
 
 namespace TechLib
 {
-    /// <summary>
-    /// The guided tutorial for new players. It starts with three short welcome pages, then guides the first
-    /// patron step by step ("Step 3 of 8"). A gold marker floats over the thing to use next (the patron, the
-    /// catalog computer or the correct shelf sign). Each step ends when the player does the real action.
-    /// The player can hide the card, skip the tutorial, and replay it from Pause > How to Play.
-    /// </summary>
     public class Tutorial : MonoBehaviour
     {
         public enum Step { Look, Walk, Talk, Catalog, Shelf, CheckBook, Give, Answer, Done }
         public enum Event { TalkedToPatron, OpenedCatalog, PickedUpBook, HandedOver }
         const int StepCount = 8;
-        const float LookDegreesNeeded = 100f;   // the Look step ends after this much turning
-        const float WalkDistanceNeeded = 2.5f;  // the Walk step ends after this many meters
+        const float LookDegreesNeeded = 100f;
+        const float WalkDistanceNeeded = 2.5f;
 
-        // what the tutorial needs from the game
         public LibraryUI ui;
         public Transform player;
         public LibraryWorld world;
         public Func<PatronNPC> patron;
         public Func<TopicData> current;
         public Func<BookObject> held;
-        public Func<bool> canWalk;        // true while the player walks around (no pop-up open)
+        public Func<bool> canWalk;
         public Func<bool> patronAtDesk;
-        public Func<Phase> phase;         // request, follow-up, explanation or summary
+        public Func<Phase> phase;
 
         public bool Running { get; private set; }
         Step step;
@@ -51,7 +44,6 @@ namespace TechLib
             EnsureMarker();
         }
 
-        /// <summary>Stops the tutorial (finished or skipped) and saves that it is done.</summary>
         public void Stop(bool completed)
         {
             if (!Running) return;
@@ -75,7 +67,6 @@ namespace TechLib
             }
         }
 
-        /// <summary>Called when the patron's service is complete (after the summary).</summary>
         public void ServiceComplete()
         {
             if (Running) Stop(true);
@@ -93,15 +84,12 @@ namespace TechLib
         {
             if (!Running) return;
 
-            // progress that the game state already shows (for example after a reload or a replay mid-service)
             Phase ph = phase();
             if (ph != Phase.Request && step < Step.Answer) step = Step.Answer;
             var book = held();
             if (book != null && step < Step.CheckBook) step = Step.CheckBook;
-            // the book went back to the shelf: find the right one again
             if (book == null && ph == Phase.Request && (step == Step.CheckBook || step == Step.Give)) { step = Step.Shelf; shownText = null; }
 
-            // look and walk steps measure the player's own movement
             float yaw = player.eulerAngles.y;
             turned += Mathf.Abs(Mathf.DeltaAngle(lastYaw, yaw));
             lastYaw = yaw;
@@ -179,11 +167,9 @@ namespace TechLib
             Transform sign;
             offset = Vector3.zero;
             if (topic == null || !world.SignAnchors.TryGetValue(topic.Category, out sign)) return null;
-            offset = -sign.forward * 0.45f + Vector3.down * 0.62f;   // in front of the sign, just below it
+            offset = -sign.forward * 0.45f + Vector3.down * 0.62f;
             return sign;
         }
-
-        // ---------- marker ----------
 
         void EnsureMarker()
         {
@@ -212,9 +198,6 @@ namespace TechLib
             if (marker != null) Destroy(marker.gameObject);
         }
 
-        // ---------- welcome pages ----------
-
-        /// <summary>Three short pages before the first patron. onDone runs after the last page or Skip.</summary>
         public static void ShowWelcome(LibraryUI ui, Action onStart, Action onSkip)
         {
             bool touch = TouchInput.Active;

@@ -1,6 +1,5 @@
 namespace TechLib
 {
-    /// <summary>Levels 6-10 of every category, and extra follow-up questions for every topic.</summary>
     public static partial class TopicDatabase
     {
         static void BuildAdvancedTopics()
@@ -212,7 +211,6 @@ namespace TechLib
 
         static void AddExtra(string id, string question, string[] choices, int correct)
         {
-            // All is not filled yet at this point, so search the category lists.
             foreach (var list in perCategory.Values)
                 foreach (var t in list)
                     if (t.Id == id) { t.Q(question, choices, correct); return; }
@@ -221,37 +219,31 @@ namespace TechLib
 
         static void AddExtraFollowUps()
         {
-            // Basic IT
             AddExtra("bits-bytes", "Which is larger: a megabyte or a gigabyte?", new[] { "Megabyte", "Gigabyte", "They are equal" }, 1);
             AddExtra("hardware-software", "Which of these is hardware?", new[] { "A spreadsheet app", "A processor", "An operating system" }, 1);
             AddExtra("operating-systems", "Which of these is an operating system?", new[] { "Linux", "Google Chrome", "Microsoft Word" }, 0);
             AddExtra("files-storage", "What is cloud storage?", new[] { "Files saved on remote servers", "Files saved on a floppy", "Files that disappear" }, 0);
             AddExtra("cyber-basics", "What does two-factor authentication add?", new[] { "A second proof of identity", "A second monitor", "Faster downloads" }, 0);
-            // Computer Systems
             AddExtra("cpu", "Why do modern CPUs have multiple cores?", new[] { "To work on several tasks at once", "To store more files", "To display colors" }, 0);
             AddExtra("ram", "Why is RAM used instead of storage for running programs?", new[] { "It is much faster", "It is permanent", "It is cheaper per GB" }, 0);
             AddExtra("storage-devices", "Which drive type stores data on spinning platters?", new[] { "SSD", "HDD", "RAM" }, 1);
             AddExtra("motherboard-io", "Which of these is an input device?", new[] { "Speakers", "Keyboard", "Monitor" }, 1);
             AddExtra("fetch-execute", "What happens during the decode step?", new[] { "The CPU works out what the instruction means", "The CPU turns off", "Data is printed" }, 0);
-            // Programming
             AddExtra("variables", "Which data type stores true or false?", new[] { "String", "Boolean", "Float" }, 1);
             AddExtra("control-flow", "Which loop repeats while a condition stays true?", new[] { "while loop", "if statement", "return" }, 0);
             AddExtra("functions", "What is a value passed into a function called?", new[] { "A parameter", "A pixel", "A port" }, 0);
             AddExtra("oop", "Which OOP idea lets a class reuse a parent class?", new[] { "Encapsulation", "Inheritance", "Compilation" }, 1);
             AddExtra("algorithms-bigo", "Which grows fastest as input gets bigger?", new[] { "O(1)", "O(n)", "O(n squared)" }, 2);
-            // Programming Languages
             AddExtra("compiled-interpreted", "Which is usually faster at running?", new[] { "Compiled programs", "Interpreted programs", "They are always equal" }, 0);
             AddExtra("python", "Which field commonly uses Python?", new[] { "Data science", "Painting walls", "Cooking" }, 0);
             AddExtra("javascript", "Is JavaScript the same as Java?", new[] { "Yes, identical", "No, they are different languages", "JavaScript is a Java library" }, 1);
             AddExtra("csharp", "What does 'statically typed' mean?", new[] { "Types are checked before running", "The code never changes", "Variables have no types" }, 0);
             AddExtra("sql", "Which clause filters rows in SQL?", new[] { "WHERE", "COLOR", "PRINT" }, 0);
-            // Networking
             AddExtra("lan-wan", "What kind of network does a school usually have?", new[] { "LAN", "WAN", "Satellite" }, 0);
             AddExtra("ip-address", "Why was IPv6 created?", new[] { "IPv4 was running out of addresses", "IPv4 was too fast", "To replace Wi-Fi" }, 0);
             AddExtra("dns", "Why is DNS often called the phone book of the internet?", new[] { "It matches names to numbers", "It stores phone calls", "It lists all users" }, 0);
             AddExtra("http-web", "What does status code 404 mean?", new[] { "OK", "Not found", "Server is fast" }, 1);
             AddExtra("tcp-udp", "Which protocol suits live video calls?", new[] { "UDP", "TCP", "FTP" }, 0);
-            // IT Challenge
             AddExtra("binary-counting", "What is binary 1000 in decimal?", new[] { "4", "8", "16" }, 1);
             AddExtra("debugging", "What is a breakpoint?", new[] { "A place where the debugger pauses the program", "A broken keyboard key", "The end of the file" }, 0);
             AddExtra("git", "What does a branch let you do?", new[] { "Work on a feature separately", "Delete history", "Speed up the CPU" }, 0);

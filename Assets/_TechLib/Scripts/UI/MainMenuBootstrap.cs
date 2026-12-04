@@ -6,10 +6,6 @@ using UnityEngine.UI;
 
 namespace TechLib
 {
-    /// <summary>
-    /// Boot screen: Start, Settings and About, branded with the golden pixel-art library
-    /// (Resources/Art/LibraryHall as background, Resources/Art/LibraryArch as the loading screen).
-    /// </summary>
     public class MainMenuBootstrap : MonoBehaviour
     {
         public const string LibrarySceneName = "Library";
@@ -20,12 +16,11 @@ namespace TechLib
         RectTransform backgroundArt;
         bool loading;
 
-        // start screen effects (each on its own canvas, so the menu itself does not rebuild every frame)
         RectTransform titleSign, titleGlow, shine;
         Image titleGlowImg, badgeGlowImg;
         RectTransform[] dust;
         Image[] dustImg;
-        Vector4[] dustSeed;   // x position, phase, rise speed, sway
+        Vector4[] dustSeed;
         const int DustCount = 26;
 
         void Start()
@@ -33,16 +28,13 @@ namespace TechLib
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
-            // back from the Admin Demo: the real save again
             SaveSystem.ExitDemo();
-            // back from the library: free what the old scene left behind, so a long session does not pile up memory
             Resources.UnloadUnusedAssets();
 #if !UNITY_WEBGL || UNITY_EDITOR
-            // the desktop app: one frame per screen refresh, so the graphics card does not run at 100 % all the time
             QualitySettings.vSyncCount = 1;
 #endif
             SaveSystem.ApplySettings();
-            var unused = AudioManager.Instance; // starts the music
+            var unused = AudioManager.Instance;
 
             if (Camera.main == null)
             {
@@ -51,7 +43,7 @@ namespace TechLib
                 var cam = camGo.GetComponent<Camera>();
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = new Color(0.12f, 0.07f, 0.03f);
-                cam.allowMSAA = false;   // the menu draws only UI
+                cam.allowMSAA = false;
             }
 
             canvas = UIKit.MakeCanvas("MenuCanvas", 0);
@@ -63,7 +55,6 @@ namespace TechLib
         {
             var holder = UIKit.MakeRect(parent, "Art Holder");
             UIKit.Stretch(holder);
-            // own canvas: the slowly moving art then does not make the whole menu rebuild each frame
             holder.gameObject.AddComponent<Canvas>();
             holder.gameObject.AddComponent<RectMask2D>();
             var img = UIKit.MakePanel(holder, resource, fallback);
@@ -83,7 +74,6 @@ namespace TechLib
 
         void BuildMain()
         {
-            // reading-hall art, slowly panning (Ken Burns), with a warm vignette
             var art = FullScreenArt(canvas.transform, "LibraryHall", new Color(0.3f, 0.18f, 0.08f));
             backgroundArt = art.rectTransform;
             var shade = UIKit.MakePanel(canvas.transform, "Shade", new Color(0.12f, 0.06f, 0.02f, 0.35f));
@@ -95,11 +85,9 @@ namespace TechLib
             bottom.rectTransform.offsetMin = bottom.rectTransform.offsetMax = Vector2.zero;
             BuildDust();
 
-            // the title and the buttons scale down together on short screens (a phone with large UI text)
             var fit = UIKit.MakeRect(canvas.transform, "Menu Fit");
             fit.gameObject.AddComponent<MenuFit>();
 
-            // soft gold glow behind the title sign (pulses slowly)
             titleGlowImg = UIKit.MakePanel(fit, "Title Glow", PixelArt.Glow);
             titleGlowImg.sprite = SoftGlow();
             titleGlowImg.raycastTarget = false;
@@ -108,10 +96,9 @@ namespace TechLib
             titleGlow.anchorMin = titleGlow.anchorMax = new Vector2(0.5f, 0.76f);
             titleGlow.sizeDelta = new Vector2(1640f, 560f);
 
-            // carved wooden title sign with ivy and lanterns
             var sign = UIKit.MakeWood(fit, "Title Sign");
             sign.raycastTarget = false;
-            sign.gameObject.AddComponent<Canvas>();   // the slow bob moves only this canvas
+            sign.gameObject.AddComponent<Canvas>();
             titleSign = sign.rectTransform;
             UIKit.Skin(sign, PixelArt.WoodFrame(0), 6f);
             sign.rectTransform.anchorMin = sign.rectTransform.anchorMax = new Vector2(0.5f, 0.76f);
@@ -124,7 +111,7 @@ namespace TechLib
             title.fontSizeMax = 128f;
             title.rectTransform.anchorMin = new Vector2(0f, 0f);
             title.rectTransform.anchorMax = new Vector2(1f, 1f);
-            title.rectTransform.offsetMin = new Vector2(225f, 26f);   // clear of the book and lantern icons
+            title.rectTransform.offsetMin = new Vector2(225f, 26f);
             title.rectTransform.offsetMax = new Vector2(-225f, -26f);
             var books = UIKit.MakeIcon(sign.transform, PixelArt.Books, 10f);
             books.rectTransform.anchorMin = books.rectTransform.anchorMax = new Vector2(0f, 0.5f);
@@ -140,10 +127,9 @@ namespace TechLib
             ivy2.rectTransform.anchoredPosition = new Vector2(-60f, 16f);
             ivy2.rectTransform.localScale = new Vector3(-1f, -1f, 1f);
 
-            // buttons (decorated like the reference sheet: book stack, lantern, ivy)
             var col = UIKit.MakeRect(fit, "Buttons");
             col.anchorMin = col.anchorMax = new Vector2(0.5f, 0.355f);
-            col.sizeDelta = new Vector2(600f, 340f);   // four 76 px buttons: fits between the title and the status line on a phone too
+            col.sizeDelta = new Vector2(600f, 340f);
             var vlg = col.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 12f;
             vlg.childControlWidth = vlg.childControlHeight = true;
@@ -170,7 +156,6 @@ namespace TechLib
             canvas.gameObject.AddComponent<UIAppear>().duration = 0.6f;
         }
 
-        /// <summary>Golden dust specks that rise slowly over the background art.</summary>
         void BuildDust()
         {
             var holder = UIKit.MakeRect(canvas.transform, "Dust");
@@ -186,7 +171,7 @@ namespace TechLib
                 img.raycastTarget = false;
                 float size = 4f + (float)rnd.NextDouble() * 6f;
                 img.rectTransform.sizeDelta = new Vector2(size, size);
-                if (i % 4 == 0) img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);   // a few small diamonds
+                if (i % 4 == 0) img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
                 dust[i] = img.rectTransform;
                 dustImg[i] = img;
                 dustSeed[i] = new Vector4((float)rnd.NextDouble(), (float)rnd.NextDouble(),
@@ -194,12 +179,8 @@ namespace TechLib
             }
         }
 
-        // ---------- Admin Demo ----------
-
-        /// <summary>SHA-256 of the admin password (the plain password is not kept in the code).</summary>
         const string AdminPasswordHash = "0ad1a494e35d7fac71c249014bc6733d4cf04982b5e96344e44d8538337a8eaa";
 
-        /// <summary>"ADMIN DEMO" plaque at the bottom left, opposite the GitHub plaque.</summary>
         void BuildAdminButton(RectTransform fit)
         {
             var btn = UIKit.MakeButton(fit, "Admin Demo", OnAdmin, 104f, 30f);
@@ -252,10 +233,6 @@ namespace TechLib
             input.ActivateInputField();
         }
 
-        /// <summary>
-        /// Clears the field and focuses it again on the next frame. Inside its own Enter (submit) event the field
-        /// closes itself right after the event, so focusing it there does not hold.
-        /// </summary>
         static IEnumerator Refocus(TMP_InputField input)
         {
             yield return null;
@@ -286,7 +263,6 @@ namespace TechLib
             LoadingScreen.Show(LibrarySceneName);
         }
 
-        /// <summary>"Open source on GitHub" plaque at the bottom right, with a gold glow and a moving shine.</summary>
         void BuildGitHubBadge(RectTransform fit)
         {
             var root = UIKit.MakeRect(fit, "GitHub");
@@ -317,7 +293,6 @@ namespace TechLib
             icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
             icon.rectTransform.anchoredPosition = new Vector2(54f, 0f);
 
-            // a light shine that sweeps across the plaque every few seconds
             var mask = UIKit.MakeRect(brt, "Shine Mask");
             UIKit.Stretch(mask, 8f);
             mask.gameObject.AddComponent<RectMask2D>();
@@ -334,7 +309,6 @@ namespace TechLib
 
         static Sprite softGlow;
 
-        /// <summary>A soft round glow (white centre fading to clear edges), made once.</summary>
         static Sprite SoftGlow()
         {
             if (softGlow != null) return softGlow;
@@ -358,26 +332,22 @@ namespace TechLib
         void Update()
         {
             if (backgroundArt == null) return;
-            // slow drift + zoom on the background art
             float t = Time.unscaledTime;
             backgroundArt.localScale = Vector3.one * (1.08f + Mathf.Sin(t * 0.05f) * 0.03f);
             backgroundArt.anchoredPosition = new Vector2(Mathf.Sin(t * 0.04f) * 40f, Mathf.Cos(t * 0.03f) * 18f);
 
-            // title: a slow bob and a pulsing glow
             float bob = Mathf.Sin(t * 0.9f) * 6f;
             if (titleSign != null) titleSign.anchoredPosition = new Vector2(0f, bob);
             if (titleGlow != null) titleGlow.anchoredPosition = new Vector2(0f, bob);
             if (titleGlowImg != null) titleGlowImg.color = new Color(PixelArt.Glow.r, PixelArt.Glow.g, PixelArt.Glow.b, 0.26f + 0.12f * Mathf.Sin(t * 1.6f));
 
-            // GitHub plaque: a gentle glow pulse and a shine every 4 seconds
             if (badgeGlowImg != null) badgeGlowImg.color = new Color(PixelArt.Gold.r, PixelArt.Gold.g, PixelArt.Gold.b, 0.3f + 0.2f * Mathf.Sin(t * 2.2f));
             if (shine != null)
             {
-                float k = Mathf.Repeat(t, 4f) / 0.9f;   // the sweep takes 0.9 s, then waits
+                float k = Mathf.Repeat(t, 4f) / 0.9f;
                 shine.anchoredPosition = new Vector2(Mathf.Lerp(-80f, 580f, Mathf.Clamp01(k)), 0f);
             }
 
-            // golden dust
             if (dust != null)
             {
                 for (int i = 0; i < DustCount; i++)
@@ -398,9 +368,7 @@ namespace TechLib
         {
             if (loading) return;
             loading = true;
-            SaveSystem.EnterFullscreenIfWanted();   // a browser allows fullscreen only from a click like this one
-            // The loading screen runs on its own persistent object, then the Library resumes
-            // exactly where the player left off.
+            SaveSystem.EnterFullscreenIfWanted();
             LoadingScreen.Show(LibrarySceneName);
         }
 
@@ -427,7 +395,6 @@ namespace TechLib
 #if UNITY_EDITOR
             Debug.Log("TechLib: LEAVE closes the game in a build.");
 #elif UNITY_WEBGL
-            // a web page cannot close its own browser tab: leave fullscreen (only for now) and say so
             Browser.WantFullscreen(false, false);
             var p = modal.Open("Thanks for playing!", 760f, 400f);
             var body = UIKit.MakeText(p, "Your progress is saved. You can close this tab now.", 30f, UIKit.TextColor);
@@ -445,7 +412,6 @@ namespace TechLib
             var pageLe = page.gameObject.AddComponent<LayoutElement>();
             pageLe.flexibleHeight = 1f;
             pageLe.minHeight = 200f;
-            // the text scrolls inside the page on a short screen, so it keeps its full size
             var pageText = UIKit.MakeScrollArea(page.rectTransform, 0f);
             UIKit.Stretch((RectTransform)pageText.parent.parent, 30f);
             var body = UIKit.MakeText(pageText,
@@ -464,10 +430,6 @@ namespace TechLib
         }
     }
 
-    /// <summary>
-    /// Keeps the title sign and the buttons on a short screen: below a design area of 1500 x 860 UI units,
-    /// the whole group scales down uniformly. On larger screens it fills the canvas as before.
-    /// </summary>
     public class MenuFit : MonoBehaviour
     {
         const float DesignW = 1500f, DesignH = 860f;

@@ -2,11 +2,6 @@ using System.Collections.Generic;
 
 namespace TechLib
 {
-    /// <summary>
-    /// All educational content. Add a topic to a category list and it is automatically
-    /// part of the game. Topics are served in order: level 1 of every category first,
-    /// then level 2, and so on, so content moves from basic to advanced.
-    /// </summary>
     public static partial class TopicDatabase
     {
         public static readonly List<TopicData> All = new List<TopicData>();
@@ -191,13 +186,12 @@ namespace TechLib
                   "What is cloud computing?", new[] { "Computers that only work in rainy weather", "A kind of keyboard", "Using remote servers over the internet for storage and computing" }, 2),
             });
 
-            BuildAdvancedTopics();   // TopicDatabase.Advanced.cs (levels 6-10)
-            AddExtraFollowUps();     // TopicDatabase.Advanced.cs
+            BuildAdvancedTopics();
+            AddExtraFollowUps();
 
             foreach (var list in perCategory.Values)
                 for (int i = 0; i < list.Count; i++) list[i].Level = i + 1;
 
-            // Progression: level 1 of every category, then level 2, ... (basic -> advanced)
             int levels = 0;
             foreach (var list in perCategory.Values)
                 if (list.Count > levels) levels = list.Count;
@@ -218,10 +212,6 @@ namespace TechLib
 
         public static IReadOnlyList<TopicData> ByCategory(Category c) { return perCategory[c]; }
 
-        /// <summary>
-        /// Catalog search: every word of the query must appear in the title or book text.
-        /// Topics with more words in the title come first; topics with the same score keep the library order.
-        /// </summary>
         public static List<TopicData> Search(string query)
         {
             string[] words = query.ToLowerInvariant().Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
@@ -241,12 +231,11 @@ namespace TechLib
                     if (!inTitle && !text.Contains(w))
                     {
                         allFound = false;
-                        break;   // one missing word is enough: skip this topic
+                        break;
                     }
                 }
                 if (!allFound) continue;
 
-                // insertion sort: put the topic after every result with the same or a higher score
                 int pos = results.Count;
                 while (pos > 0 && scores[pos - 1] < titleHits) pos--;
                 results.Insert(pos, topic);
@@ -255,7 +244,6 @@ namespace TechLib
             return results;
         }
 
-        /// <summary>The topic with this id, or null.</summary>
         public static TopicData Find(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;

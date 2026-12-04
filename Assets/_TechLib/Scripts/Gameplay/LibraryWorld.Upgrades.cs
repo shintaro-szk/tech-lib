@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace TechLib
 {
-    /// <summary>The shop noticeboard and the visuals of every purchasable library upgrade.</summary>
     public partial class LibraryWorld
     {
         readonly System.Collections.Generic.List<Material> wallMaterials = new System.Collections.Generic.List<Material>();
@@ -14,24 +13,21 @@ namespace TechLib
         Transform upgradeRoot;
         readonly System.Collections.Generic.List<Mesh> upgradeBatches = new System.Collections.Generic.List<Mesh>();
 
-
         void BuildShopBoard()
         {
             var board = new GameObject("Shop Board").transform;
             board.SetParent(root, false);
             board.localPosition = new Vector3(6.1f, 1.65f, -6.92f);
-            board.localRotation = Quaternion.Euler(0f, 180f, 0f);   // readable side (local -z) faces the room
+            board.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
             var frame = BoxTex("Frame", board, new Vector3(0f, 0f, 0.02f), new Vector3(1.5f, 1.2f, 0.06f), PixelArt.WoodPanel, Color.white, Vector2.one, true);
             frame.AddComponent<ShopBoard>();
             Box("Cork", board, new Vector3(0f, 0f, -0.015f), new Vector3(1.32f, 1.02f, 0.01f), new Color(0.72f, 0.5f, 0.3f), false);
             var header = Box("Header", board, new Vector3(0f, 0.42f, -0.025f), new Vector3(1.2f, 0.22f, 0.01f), Color.white, false);
             header.GetComponent<Renderer>().sharedMaterial = MakeEmissive(PixelArt.Gold, 0.4f);
-            // lantern hanging beside the board
             Box("Lantern Body", board, new Vector3(0.88f, 0.35f, -0.08f), new Vector3(0.12f, 0.16f, 0.12f), PixelArt.WoodDeep, false);
             Prim(PrimitiveType.Cube, "Lantern Glow", board, new Vector3(0.88f, 0.35f, -0.08f), new Vector3(0.09f, 0.12f, 0.13f), MakeEmissive(PixelArt.Glow, 3f));
             Text3D(board, "LIBRARY SHOP", new Vector3(0f, 0.42f, -0.035f), Quaternion.identity, new Vector2(1.1f, 0.2f), 1.2f, new Color(0.2f, 0.12f, 0.05f)).fontStyle = FontStyles.Bold;
-            // pinned notes
             Box("Note", board, new Vector3(-0.35f, 0.02f, -0.025f), new Vector3(0.45f, 0.4f, 0.01f), new Color(0.98f, 0.95f, 0.75f), false).transform.localRotation = Quaternion.Euler(0f, 0f, 4f);
             Box("Note", board, new Vector3(0.33f, -0.05f, -0.025f), new Vector3(0.45f, 0.45f, 0.01f), new Color(0.8f, 0.92f, 0.98f), false).transform.localRotation = Quaternion.Euler(0f, 0f, -3f);
             Text3D(board, "Spend your\ncoins here", new Vector3(-0.35f, 0.02f, -0.035f), Quaternion.Euler(0f, 0f, 4f), new Vector2(0.4f, 0.35f), 0.6f, new Color(0.2f, 0.15f, 0.1f));
@@ -39,24 +35,20 @@ namespace TechLib
             Text3D(board, "<size=70%>[E] browse</size>", new Vector3(0f, -0.43f, -0.035f), Quaternion.identity, new Vector2(1f, 0.15f), 0.8f, new Color(0.2f, 0.12f, 0.05f));
         }
 
-        /// <summary>Rebuilds every upgrade's visuals from the save data. Safe to call repeatedly.</summary>
         public void ApplyUpgrades(SaveData d)
         {
             if (upgradeRoot != null) Object.Destroy(upgradeRoot.gameObject);
-            // the merged meshes of the old upgrades are not freed with their objects
             foreach (var mesh in upgradeBatches) if (mesh != null) Object.Destroy(mesh);
             upgradeBatches.Clear();
             upgradeRoot = new GameObject("Upgrades").transform;
             upgradeRoot.SetParent(root, false);
             var owned = d.ownedUpgrades;
 
-            // wall theme: a tint over the plaster pixel texture. "as" gives null when the id is not a ThemeUpgrade.
             Color wall = defaultWallColor;
             var theme = Upgrades.Find(d.activeTheme) as ThemeUpgrade;
             if (theme != null) wall = theme.WallColor;
             foreach (var wm in wallMaterials) if (wm != null) wm.color = wall;
 
-            // rug
             bool fancyRug = owned.Contains(Upgrades.FancyRug);
             if (rugRenderer != null) rugRenderer.material.color = fancyRug ? new Color(0.45f, 0.62f, 1.4f) : Color.white;
             if (fancyRug)
@@ -70,7 +62,6 @@ namespace TechLib
                 Box("Rug Stripe", upgradeRoot, new Vector3(1.5f, 0.016f, 3.6f), new Vector3(0.08f, 0.004f, 4.6f), new Color(0.9f, 0.75f, 0.35f), false);
             }
 
-            // desk lamp
             bool golden = owned.Contains(Upgrades.GoldenLamp);
             if (lampBase != null) lampBase.material.color = golden ? new Color(0.95f, 0.75f, 0.25f) : new Color(0.12f, 0.3f, 0.2f);
             if (lampShade != null)
@@ -86,7 +77,6 @@ namespace TechLib
                 deskLamp.range = golden ? 3.5f : 2.5f;
             }
 
-            // catalog terminal
             bool pro = owned.Contains(Upgrades.CatalogPro);
             if (terminalScreen != null)
             {
@@ -113,7 +103,6 @@ namespace TechLib
             if (owned.Contains(Upgrades.Aquarium)) BuildAquarium(new Vector3(5.9f, 0f, 6.65f));
             if (owned.Contains(Upgrades.Cat)) BuildCat(new Vector3(-0.42f, 1.05f, 0.22f));
 
-            // the upgrades that never move join static batches too: a fully upgraded room draws like a new one
             BatchStaticMeshes(upgradeRoot, upgradeBatches);
         }
 
@@ -158,7 +147,6 @@ namespace TechLib
             light.transform.localPosition = new Vector3(0f, 0.5f, -0.7f);
             flicker.fireLight = light;
 
-            // a candle on the mantel
             Prim(PrimitiveType.Cylinder, "Candle", f, new Vector3(0.6f, 1.36f, -0.1f), new Vector3(0.06f, 0.07f, 0.06f), MakeMat(new Color(0.95f, 0.92f, 0.85f)));
             Prim(PrimitiveType.Sphere, "Candle Flame", f, new Vector3(0.6f, 1.46f, -0.1f), new Vector3(0.03f, 0.05f, 0.03f), MakeEmissive(new Color(1f, 0.7f, 0.2f), 4f));
         }
@@ -234,15 +222,10 @@ namespace TechLib
         }
     }
 
-    /// <summary>
-    /// Base class for the small looping animations of the upgrades. Update is the same for all of them;
-    /// each derived class overrides Animate to move its own parts.
-    /// </summary>
     public class IdleAnimation : MonoBehaviour
     {
         protected virtual void Update() { Animate(Time.time); }
 
-        /// <summary>Moves the parts for this moment. t is the game time in seconds.</summary>
         protected virtual void Animate(float t) { }
     }
 

@@ -2,13 +2,8 @@ using UnityEngine;
 
 namespace TechLib
 {
-    /// <summary>The four kinds of library visitors. The order matches PatronProfiles.All and the saved profileIndex.</summary>
     public enum PatronRole { Student, Visitor, Teacher, Pro }
 
-    /// <summary>
-    /// How often a kind of patron comes (struct: a small value that is copied, not shared).
-    /// Early is the weight at the start of the game, Late is the weight near the end of the content.
-    /// </summary>
     public struct SpawnWeight
     {
         public float Early;
@@ -20,19 +15,15 @@ namespace TechLib
             Late = late;
         }
 
-        /// <summary>The weight at this point of the game (progress 0..1).</summary>
         public float At(float progress) { return Mathf.Lerp(Early, Late, progress); }
     }
 
-    /// <summary>A kind of library visitor: its label, how often it comes and how tricky its questions are.</summary>
     public class PatronProfile
     {
         public string Label;
         public SpawnWeight Weight;
         public bool PrefersHardQuestions;
 
-        // constructor overloading: the short form is for patrons with normal questions,
-        // and it calls the full form with ": this(...)" (constructor chaining)
         public PatronProfile(string label, float earlyWeight, float lateWeight)
             : this(label, earlyWeight, lateWeight, false)
         {
@@ -56,7 +47,6 @@ namespace TechLib
             new PatronProfile("IT Professional", 0.5f, 3f, true),
         };
 
-        /// <summary>Picks a profile; harder visitors show up more often as progress grows (0..1).</summary>
         public static int Pick(float progress, System.Random rng)
         {
             float total = 0f;

@@ -8,19 +8,13 @@ namespace TechLib
 {
     public enum GameState { Arriving, Walking, Reading, Terminal, Journal, Shop, FollowUp, Explanation, Summary, Leaving, Paused, Welcome }
 
-    /// <summary>
-    /// Drives the Library scene: builds the world, spawns patrons and runs the service loop
-    /// request -> pick a physical book -> read it -> hand it over at the desk -> follow-up question ->
-    /// explanation -> score summary -> next patron.
-    /// </summary>
     public class LibraryGame : MonoBehaviour
     {
-        const float InteractRange = 3.2f;     // meters: how far E reaches
-        const float FallLimitY = -2f;         // below this the player fell out of the room
-        const float RoomHalfWidth = 8.3f;     // x limit before the player is brought back
-        const float RoomHalfDepth = 7.4f;     // z limit before the player is brought back
+        const float InteractRange = 3.2f;
+        const float FallLimitY = -2f;
+        const float RoomHalfWidth = 8.3f;
+        const float RoomHalfDepth = 7.4f;
 
-        /// <summary>Raised when the player does something the tutorial waits for (event + delegate).</summary>
         public event System.Action<Tutorial.Event> PlayerAction;
 
         LibraryWorld world;
@@ -40,7 +34,7 @@ namespace TechLib
         Tutorial tutorial;
         BookObject highlighted;
 #if UNITY_WEBGL && !UNITY_EDITOR
-        const float LockReleaseGrace = 0.4f;   // seconds
+        const float LockReleaseGrace = 0.4f;
         bool wasMouseLocked;
         float lockLostPauseTime = -10f;
 #endif
@@ -48,12 +42,8 @@ namespace TechLib
         TopicData Current { get { return TopicDatabase.All[topicIndex]; } }
         SaveData Data { get { return SaveSystem.Data; } }
         PatronProfile Profile { get { return PatronProfiles.All[Mathf.Clamp(Data.profileIndex, 0, PatronProfiles.All.Length - 1)]; } }
-        // Look, gender and name all come from the same seed, so they stay together after save/resume.
-        /// <summary>The cast member for this visit: the role comes from the save, the person steps with each patron.</summary>
         PatronCharacter Character { get { return PatronCast.For((PatronRole)Mathf.Clamp(Data.profileIndex, 0, PatronProfiles.All.Length - 1), topicIndex, Data.cycle); } }
         string PatronName { get { return Character.Name; } }
-
-        // ---------- setup ----------
 
         void Awake()
         {
@@ -81,7 +71,7 @@ namespace TechLib
             tutorial.canWalk = () => state == GameState.Walking || state == GameState.Arriving || state == GameState.Leaving;
             tutorial.patronAtDesk = () => patronAtDesk;
             tutorial.phase = () => phase;
-            PlayerAction += tutorial.Notify;   // the tutorial listens to the player's actions
+            PlayerAction += tutorial.Notify;
         }
 
         void OnDestroy()
@@ -122,7 +112,6 @@ namespace TechLib
                     OpenExplanation();
                     break;
                 case Phase.Summary:
-                    // already scored before the player left: just show the same summary again
                     PlacePatronAtDesk();
                     PutCurrentBookOnDesk(true);
                     ShowSummary(d.summaryTitle, d.summaryLines);
@@ -132,7 +121,6 @@ namespace TechLib
                     break;
             }
 
-            // new players: welcome pages, then the guided tutorial with the first patron
             if (!d.tutorialDone)
             {
                 if (phase == Phase.Request) ShowWelcome(false);
@@ -140,9 +128,6 @@ namespace TechLib
             }
         }
 
-        // ---------- tutorial ----------
-
-        /// <summary>The welcome pages. fromPause: opened with Pause > How to Play.</summary>
         void ShowWelcome(bool fromPause)
         {
             if (!fromPause)
@@ -173,13 +158,11 @@ namespace TechLib
             }
         }
 
-        /// <summary>Puts the player back at the start point behind the desk (Pause > Return to Desk, or after a fall).</summary>
         void ReturnToDesk()
         {
             player.Teleport(world.playerStart, 0f);
         }
 
-        /// <summary>Safety net: a player who gets outside the room (or falls) comes back to the desk.</summary>
         void CheckOutOfBounds()
         {
             Vector3 p = player.transform.position;
@@ -214,9 +197,9 @@ namespace TechLib
             cam.fieldOfView = 65f;
             var camData = cam.GetUniversalAdditionalCameraData();
             camData.renderPostProcessing = true;
-            camData.antialiasing = AntialiasingMode.None;   // crisp pixels
+            camData.antialiasing = AntialiasingMode.None;
             cam.backgroundColor = new Color(0.2f, 0.12f, 0.06f);
-            cam.gameObject.AddComponent<PixelCamera>();   // pixel size from Settings (default: soft)
+            cam.gameObject.AddComponent<PixelCamera>();
             player.cameraTransform = cam.transform;
 
             handAnchor = new GameObject("Hand").transform;
@@ -224,8 +207,6 @@ namespace TechLib
             handAnchor.localPosition = new Vector3(0.32f, -0.3f, 0.6f);
             handAnchor.localRotation = Quaternion.Euler(-8f, 70f, 4f);
         }
-
-        // ---------- patrons ----------
 
         void NewPatronIdentity()
         {
@@ -266,7 +247,7 @@ namespace TechLib
             }
             else
             {
-                score.BeginPatron();   // new patron: reset timer and mistakes
+                score.BeginPatron();
                 AudioManager.Play(Sfx.Chime, 0.7f);
                 patron.Teleport(world.doorSpot, Quaternion.Euler(0f, 180f, 0f));
                 patron.SetBubble(Character.Greeting);
@@ -287,7 +268,6 @@ namespace TechLib
             ui.HideRequest();
             player.SetControl(true);
 
-            // the patron takes the book and leaves
             BookObject given;
             if (world.Books.TryGetValue(Current.Id, out given))
                 given.MoveTo(patron.HandSlot, Vector3.zero, Quaternion.identity, 0.35f);
@@ -298,7 +278,7 @@ namespace TechLib
             patron.SetBubble(null);
             yield return patron.WalkTo(world.doorSpot + new Vector3(0f, 0f, 0.4f), Quaternion.identity);
             AudioManager.Play(Sfx.Chime, 0.4f);
-            if (given != null) given.ReturnHome(0f);   // the book is restocked
+            if (given != null) given.ReturnHome(0f);
             patron.gameObject.SetActive(false);
 
             topicIndex++;
@@ -317,29 +297,22 @@ namespace TechLib
             yield return PatronArrives(false);
         }
 
-        // ---------- update / input ----------
-
         void Update()
         {
             CheckOutOfBounds();
 
-            // serve timer: runs while the patron waits, pauses while reading, in menus or paused
             if (phase == Phase.Request && patronAtDesk && (state == GameState.Walking || state == GameState.Terminal))
                 score.Tick(Time.deltaTime);
 
-            // touch screens: show the on-screen controls only while the player can walk and act
             bool canWalk = state == GameState.Walking || state == GameState.Arriving || state == GameState.Leaving;
             ui.Touch.Playing = canWalk;
             ui.Touch.HoldingBook = held != null;
             ui.SetTouchLayout(TouchInput.Active);
             ui.SetPauseButtonVisible(canWalk);
 
-            // keyboard and touch both work; on a touch-only device the keyboard can be missing
             var kb = Keyboard.current;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-            // In a browser, Esc first releases the mouse lock, and the game may not see the key press.
-            // When the lock is lost during play, open the Pause menu.
             bool locked = Cursor.lockState == CursorLockMode.Locked;
             bool playing = state == GameState.Walking || state == GameState.Arriving || state == GameState.Leaving;
             if (wasMouseLocked && !locked && playing)
@@ -350,13 +323,11 @@ namespace TechLib
                 return;
             }
             wasMouseLocked = locked;
-            // The same Esc press can also arrive as a key press. Do not let it close the pause at once.
             bool escIsLockRelease = Time.unscaledTime - lockLostPauseTime < LockReleaseGrace;
 #else
             const bool escIsLockRelease = false;
 #endif
 
-            // P also pauses and resumes (only while walking or paused: in the catalog, P is a letter to type)
             bool pauseKey = kb != null && kb.pKey.wasPressedThisFrame && Application.isFocused && (canWalk || state == GameState.Paused);
             if ((Pressed(kb, Key.Escape, TouchAction.Pause) || pauseKey) && !(state == GameState.Paused && escIsLockRelease))
             {
@@ -387,8 +358,6 @@ namespace TechLib
             }
 
             if (Pressed(kb, Key.J, TouchAction.Journal)) { OpenJournal(); return; }
-            // While walking, the mouse is locked and cannot click the HUD buttons: number keys do it.
-            // 1 hides or shows the tutorial card, 2 skips the tutorial (Pause > How to Play replays it).
             if (kb != null && Application.isFocused && ui.TutorialVisible)
             {
                 if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) ui.ToggleTutorialCollapsed();
@@ -403,8 +372,7 @@ namespace TechLib
             }
 
             IInteractable target = Look();
-            SetHighlighted(target as BookObject);   // only a book can be highlighted
-            // browser: the mouse is not locked yet (for example just after Resume): a click locks it again
+            SetHighlighted(target as BookObject);
             if (!TouchInput.Active && !Browser.PointerLocked && Application.isFocused)
                 ui.SetPrompt("<b>Click to look around</b>");
             else
@@ -412,7 +380,6 @@ namespace TechLib
             if (Pressed(kb, Key.E, TouchAction.Use) && target != null) target.Use(this);
         }
 
-        /// <summary>True when the key was pressed this frame or the touch button was tapped.</summary>
         void SetHighlighted(BookObject book)
         {
             if (book != null && !book.AtHome) book = null;
@@ -425,14 +392,12 @@ namespace TechLib
         static bool Pressed(Keyboard kb, Key key, TouchAction action)
         {
             bool keyPressed = kb != null && kb[key].wasPressedThisFrame;
-            bool touchPressed = TouchInput.Consume(action);   // always read, so a tap is used once
+            bool touchPressed = TouchInput.Consume(action);
             return keyPressed || touchPressed;
         }
 
-        /// <summary>The name of the interact control in prompts: the E key, or the USE button on touch screens.</summary>
         internal static string UseKey { get { return TouchInput.Active ? "USE:" : "[E]"; } }
 
-        /// <summary>The interactable under the crosshair, or null. The result is an interface reference.</summary>
         IInteractable Look()
         {
             var camT = player.cameraTransform;
@@ -444,7 +409,6 @@ namespace TechLib
 
         bool CanServe { get { return patronAtDesk && phase == Phase.Request && state == GameState.Walking; } }
 
-        // the prompt text is built again only when something in it changes (no new strings each frame)
         IInteractable promptTarget;
         BookObject promptHeld;
         bool promptTouch, promptCanServe, promptValid;
@@ -467,7 +431,6 @@ namespace TechLib
             return promptText;
         }
 
-        /// <summary>The desk and the patron share this prompt: talk first, then give the book.</summary>
         internal string ServePrompt()
         {
             if (!CanServe) return "";
@@ -475,7 +438,6 @@ namespace TechLib
             return UseKey + " Talk to " + PatronName;
         }
 
-        /// <summary>E on the desk or the patron.</summary>
         internal void TryServe()
         {
             if (!CanServe) return;
@@ -486,8 +448,6 @@ namespace TechLib
             }
             else HandOver();
         }
-
-        // ---------- books ----------
 
         void Hold(BookObject book, bool instant)
         {
@@ -507,7 +467,7 @@ namespace TechLib
 
         internal void PickUp(BookObject book)
         {
-            if (held != null) ReturnHeld();   // swap books
+            if (held != null) ReturnHeld();
             AudioManager.Play(Sfx.Pickup);
             Hold(book, false);
             RaisePlayerAction(Tutorial.Event.PickedUpBook);
@@ -556,8 +516,6 @@ namespace TechLib
             player.SetControl(true);
         }
 
-        // ---------- catalog / journal ----------
-
         internal void OpenCatalog()
         {
             RaisePlayerAction(Tutorial.Event.OpenedCatalog);
@@ -591,8 +549,6 @@ namespace TechLib
             ui.ShowJournal(category, (topic, cat) =>
                 ui.ShowReader(topic, null, null, "Back", () => ShowJournalPage(cat, close)), close);
         }
-
-        // ---------- hand over, follow-up, explanation ----------
 
         void HandOver()
         {
@@ -646,7 +602,6 @@ namespace TechLib
             ui.ShowExplanation(Current, CompleteService);
         }
 
-        /// <summary>Scores the patron exactly once (phase moves to Summary before anything else can happen).</summary>
         void CompleteService()
         {
             if (phase != Phase.Explanation) return;
@@ -681,8 +636,6 @@ namespace TechLib
             });
         }
 
-        // ---------- shop ----------
-
         internal void OpenShop()
         {
             bool fromPause = state == GameState.Paused;
@@ -691,7 +644,6 @@ namespace TechLib
             ui.ShowShop(Data, Buy, close);
         }
 
-        /// <summary>Buys an upgrade, or applies/removes an owned wall theme. Returns a message.</summary>
         string Buy(Upgrade u)
         {
             var d = Data;
@@ -720,8 +672,6 @@ namespace TechLib
             return u.Name + (owned ? " updated." : " purchased!");
         }
 
-        // ---------- pause / leave / save ----------
-
         void Pause()
         {
             stateBeforePause = state;
@@ -737,7 +687,6 @@ namespace TechLib
         {
             ui.ShowPause(Resume, OpenJournal, OpenShop, () => SettingsUI.Open(ui.Modal, ShowPauseMenu, () =>
             {
-                // progress was reset: restart the library from the first patron
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(MainMenuBootstrap.LibrarySceneName);
             }), () =>
@@ -750,7 +699,7 @@ namespace TechLib
 
         void Resume()
         {
-            SaveSystem.EnterFullscreenIfWanted();   // the browser left fullscreen (Firefox, Safari): go back on this click
+            SaveSystem.EnterFullscreenIfWanted();
             ui.CloseModal();
             Time.timeScale = 1f;
             state = stateBeforePause;
@@ -760,7 +709,7 @@ namespace TechLib
         void Leave()
         {
             SaveProgress();
-            SaveSystem.Flush();   // written now, before the scene changes
+            SaveSystem.Flush();
             Time.timeScale = 1f;
             SceneManager.LoadScene(MainMenuBootstrap.MenuSceneName);
         }
