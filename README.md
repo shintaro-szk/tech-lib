@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#overview">Overview</a> · <a href="#preview">Preview</a> · <a href="#features">Features</a> · <a href="#how-to-play">How to Play</a> · <a href="#controls">Controls</a> · <a href="#setup-instructions">Setup</a> · <a href="#build-for-windows">Build</a> · <a href="#license">License</a>
+  <a href="#overview">Overview</a> · <a href="#preview">Preview</a> · <a href="#features">Features</a> · <a href="#how-to-play">How to Play</a> · <a href="#controls">Controls</a> · <a href="#setup-instructions">Setup</a> · <a href="#build-for-windows">Build</a> · <a href="#game-logic">Game Logic</a> · <a href="#team">Team</a> · <a href="#license">License</a>
 </p>
 
 <p align="center"><em>A first-person game where you run an IT library and learn IT topics. Each patron asks about one topic. You find the book, give it, and answer a question about it.</em></p>
@@ -498,6 +498,57 @@ The web build is static files: HTML, JavaScript, WebAssembly, and data files. It
 
 To update the web version, make a new web build into `webgl`. Commit and push the changes. Vercel deploys the new version.
 
+## Game Logic
+
+The flowchart and the pseudocode show the loop for each patron, from the request to the points. They use the flowchart symbols and the pseudocode commands from our lesson on algorithms.
+
+### Flowchart
+
+<p align="center">
+  <img src="docs/assets/flowchart.svg" alt="Flowchart of the patron loop" width="640">
+</p>
+
+### Pseudocode
+
+```text
+START
+READ score, coins, streak from saveFile
+SET playAgain = "Yes"
+WHILE playAgain = "Yes"
+    SET wrongBooks = 0
+    SET wrongAnswers = 0
+    PRINT patronRequest
+    READ searchWord
+    PRINT shelf and row of the book
+    READ chosenBook
+    WHILE chosenBook <> topicBook
+        SET wrongBooks = wrongBooks + 1
+        PRINT "That is not the book I need."
+        READ chosenBook
+    PRINT question
+    READ answer
+    WHILE answer <> correctAnswer
+        SET wrongAnswers = wrongAnswers + 1
+        READ answer
+    PRINT explanation
+    COMPUTE points as 50 + bookBonus + answerBonus + speedBonus
+    IF patron = "Teacher" or patron = "IT Professional" THEN
+        COMPUTE points as points * 1.2
+    IF wrongBooks = 0 and wrongAnswers = 0 THEN
+        SET streak = streak + 1
+    ELSE
+        SET streak = 0
+    COMPUTE points as points * streakBonus
+    COMPUTE coins as coins + points / 10
+    SET score = score + points
+    PRINT points and coins
+    WRITE score, coins, streak to saveFile
+    READ playAgain
+END
+```
+
+The symbol `<>` means "not equal". The bonuses follow the rules in [Points and Coins](#points-and-coins).
+
 ## Project Structure
 
 ```
@@ -574,6 +625,17 @@ Each step also has a new web build.
 ## Source Code
 
 The source code is on GitHub: <https://github.com/shintaro-szk/tech-lib>. The start screen, the About page, and the Pause menu have a link to it.
+
+## Team
+
+Tech Library is a project of the group **Lorem Ipsum**. The members are:
+
+* Datu, Grace Anne B.
+* Antonio, Stephanie Mae D.
+* Quilaton, Paul Vincent M.
+* Reazon, Jhamille Trixy M.
+* Suzuki, Shintaro A.
+* Taylo, Sean Nicolai S.
 
 ## Credits
 
