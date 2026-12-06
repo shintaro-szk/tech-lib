@@ -38,7 +38,16 @@ The library has 60 topics in 6 categories. Each category has its own shelf with 
 
 ## Preview
 
-All images come from the web build of the game.
+### Walkthrough Video
+
+<p align="center">
+  <a href="https://cdn.jsdelivr.net/gh/shintaro-szk/tech-lib@main/docs/screenshots/walkthrough.mp4"><img src="docs/screenshots/walkthrough.png" alt="Play the walkthrough video. The frame shows the patron Anne at the desk, her request at the top of the screen, and the Library Catalog computer." width="720"></a>
+</p>
+<p align="center"><em>A 3-minute walkthrough with the game sound: the start screen, the tutorial, two patrons, the Library Shop, the Journal, and the Admin Demo. Select the image to play the video in your browser, or <a href="docs/screenshots/walkthrough.mp4">download the MP4 file</a>.</em></p>
+
+### Screenshots
+
+The video comes from the Windows build. All images come from the web build of the game.
 
 <p align="center">
   <img src="docs/screenshots/start-screen.gif" alt="The start screen: the wooden TECH LIBRARY sign moves up and down slowly, gold dust rises, and a light moves across the OPEN SOURCE ON GITHUB plaque." width="720">
