@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#overview">Overview</a> · <a href="#preview">Preview</a> · <a href="#features">Features</a> · <a href="#how-to-play">How to Play</a> · <a href="#controls">Controls</a> · <a href="#setup-instructions">Setup</a> · <a href="#build-for-windows">Build</a> · <a href="#game-logic">Game Logic</a> · <a href="#team">Team</a> · <a href="#license">License</a>
+  <a href="#overview">Overview</a> · <a href="#preview">Preview</a> · <a href="#features">Features</a> · <a href="#how-to-play">How to Play</a> · <a href="#controls">Controls</a> · <a href="#play-on-windows">Download</a> · <a href="#setup-instructions">Setup</a> · <a href="#troubleshooting">Troubleshooting</a> · <a href="#build-for-windows">Build</a> · <a href="#game-logic">Game Logic</a> · <a href="#team">Team</a> · <a href="#license">License</a>
 </p>
 
 <p align="center"><em>A first-person game where you run an IT library and learn IT topics. Each patron asks about one topic. You find the book, give it, and answer a question about it.</em></p>
@@ -454,17 +454,66 @@ The game keeps the work for each frame small, so it stays smooth on phones and a
 * The start screen frees the memory that the library scene used.
 * The game sets its render size to the screen and to the speed of the device.
 
+## Play on Windows
+
+You do not need Unity to play the game on Windows.
+
+1. Go to the [latest release](https://github.com/shintaro-szk/tech-lib/releases/latest).
+2. Download the file `TechLibrary-Windows.zip`.
+3. Right-click the zip file and select **Extract All**. Do not start the game from inside the zip file.
+4. Open the extracted folder and start `TechLibrary.exe`.
+5. Windows can show the message "Windows protected your PC", because the game has no digital signature. Select **More info**, then select **Run anyway**.
+
+Keep all the files in the folder together. `TechLibrary.exe` needs the folder `TechLibrary_Data` and the file `UnityPlayer.dll` next to it.
+
 ## Setup Instructions
 
-1. Install Unity Hub.
-2. In Unity Hub, install Unity **6000.3.28f1**.
-3. Add the module **Windows Build Support** for a Windows build. Add the module **Web Build Support** for a web build.
-4. Clone this repository.
-5. In Unity Hub, select **Add project from disk**. Select the repository folder.
-6. Open the project. Unity imports the assets. The first import can take some minutes.
-7. Push **Play**. The game always starts at the start screen.
+Use these steps to open the project in Unity.
 
-The scenes are in `Assets/Scenes`. The game uses two scenes: `MainMenu` and `Library`.
+### 1. Install Unity
+
+1. Install Unity Hub.
+2. In Unity Hub, install Unity **6000.3.28f1**. Use this version only. A different version can change or break the project.
+3. Add the module **Windows Build Support** for a Windows build. Add the module **Web Build Support** for a web build.
+
+### 2. Get the project files
+
+Use one of these methods:
+
+* **GitHub Desktop:** Select **File > Clone repository > URL**. Enter `https://github.com/shintaro-szk/tech-lib.git`, then select **Clone**.
+* **Git:** Run this command:
+
+  ```
+  git clone https://github.com/shintaro-szk/tech-lib.git
+  ```
+
+* **ZIP file:** On the GitHub page, select **Code > Download ZIP**. Right-click the zip file and select **Extract All**.
+
+The project folder must contain the folders `Assets`, `Packages`, and `ProjectSettings`.
+
+### 3. Open the project in Unity Hub
+
+> [!IMPORTANT]
+> Do not select **New project**. A new project is empty. It does not contain the game.
+
+1. In Unity Hub, select **Projects**.
+2. Select **Add > Add project from disk**.
+3. Select the project folder (the folder that contains `Assets`, `Packages`, and `ProjectSettings`). Then select **Open**.
+4. Select the project in the list to open it. Unity imports the assets. The first import can take some minutes.
+5. Push **Play**. The game always starts at the start screen, from any open scene.
+
+The scenes are in `Assets/Scenes`. The game uses two scenes: `MainMenu` and `Library`. The game code is in `Assets/_TechLib`.
+
+## Troubleshooting
+
+| Problem | Cause | Solution |
+|---|---|---|
+| Unity shows a "URP Empty Template" panel, a `SampleScene`, and no `_TechLib` folder. | You made a new empty project. It is not this repository. | Close Unity. In Unity Hub, select **Add > Add project from disk** and select the project folder. Do not select **New project**. |
+| Unity Hub shows "Add project from disk" errors, or the folder is not a valid project. | The selected folder is not the project folder. | Select the folder that contains `Assets`, `Packages`, and `ProjectSettings`. For a ZIP download, this is the `tech-lib-main` folder inside the extracted folder. |
+| Unity Hub asks for a different editor version. | Unity **6000.3.28f1** is not installed. | Install Unity **6000.3.28f1** in Unity Hub. Do not upgrade the project to a different version. |
+| Push **Play** and nothing happens, or the console shows errors. | The first import is not complete. | Wait until the progress bar at the bottom right stops. Then push **Play** again. |
+| `TechLibrary.exe` does not start, or it shows a missing file error. | The game started from inside the zip file, or a file is missing. | Extract all files from the zip file. Keep `TechLibrary_Data` and `UnityPlayer.dll` next to `TechLibrary.exe`. |
+| Windows shows "Windows protected your PC". | The game has no digital signature. | Select **More info**, then select **Run anyway**. |
 
 ## Build for Windows
 
@@ -474,6 +523,12 @@ The scenes are in `Assets/Scenes`. The game uses two scenes: `MainMenu` and `Lib
 4. Select **Build**. Select the folder `Builds/Windows`.
 
 Git does not track the `Builds/` folder.
+
+To share the Windows build as a release:
+
+1. Put all the files in `Builds/Windows` into the zip file `TechLibrary-Windows.zip`. Do not include the folder that ends in `_BurstDebugInformation_DoNotShip`. The game does not use it.
+2. On GitHub, go to **Releases > Draft a new release**.
+3. Make a new tag, for example `v0.1.0`. Attach the zip file, then select **Publish release**.
 
 ## Build for the Web
 
