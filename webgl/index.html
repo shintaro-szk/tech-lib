@@ -71,13 +71,13 @@
     var status = document.querySelector("#status");
 
     var config = {
-      dataUrl: "Build/b997b9fb8299499defb6b6ca89379167.data.br",
-      frameworkUrl: "Build/760d945f16ee91957d9c3f9db290e0f1.framework.js.br",
-      codeUrl: "Build/111f6c450cc1852633a0999077bcbd1a.wasm.br",
+      dataUrl: "Build/fdc81a076d70414490890c6d2a6c2779.data.br",
+      frameworkUrl: "Build/014256fa79d933391ee29e44f43891c4.framework.js.br",
+      codeUrl: "Build/690f3f6adeaf2cf5c3294a25690ff7d1.wasm.br",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "DefaultCompany",
       productName: "Tech Library",
-      productVersion: "0.1.0",
+      productVersion: "0.1.1",
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     };
 
@@ -113,7 +113,7 @@
     });
 
     var script = document.createElement("script");
-    script.src = "Build/5649ad00e3af391b291271c63afdec38.loader.js";
+    script.src = "Build/5fd9e1fc7775f09949dcffe0e939cb1f.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = Math.round(progress * 100) + "%";

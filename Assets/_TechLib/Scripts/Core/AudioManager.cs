@@ -8,6 +8,8 @@ namespace TechLib
     public class AudioManager : MonoBehaviour
     {
         const int Rate = 44100;
+        const float SfxPeak = 0.8f;
+        const float MusicPeak = 0.5f;
         static AudioManager instance;
 
         AudioSource music;
@@ -77,8 +79,18 @@ namespace TechLib
 
         static AudioClip Load(string name) { return Resources.Load<AudioClip>("Audio/" + name); }
 
-        static AudioClip Make(string name, float[] samples)
+        static void Normalize(float[] samples, float peak)
         {
+            float max = 0f;
+            for (int i = 0; i < samples.Length; i++) max = Mathf.Max(max, Mathf.Abs(samples[i]));
+            if (max <= 0f) return;
+            float gain = peak / max;
+            for (int i = 0; i < samples.Length; i++) samples[i] *= gain;
+        }
+
+        static AudioClip Make(string name, float[] samples, float peak = SfxPeak)
+        {
+            Normalize(samples, peak);
             var clip = AudioClip.Create(name, samples.Length, 1, Rate, false);
             clip.SetData(samples, 0);
             return clip;
@@ -180,7 +192,7 @@ namespace TechLib
                     s[c * per + i] = v;
                 }
             }
-            return Make("AmbientMusic", s);
+            return Make("AmbientMusic", s, MusicPeak);
         }
     }
 }
