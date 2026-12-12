@@ -14,10 +14,116 @@
 </p>
 
 <p align="center">
-  <a href="#overview">Overview</a> · <a href="#preview">Preview</a> · <a href="#features">Features</a> · <a href="#play-on-windows">Download</a> · <a href="#setup-instructions">Setup</a> · <a href="#troubleshooting">Troubleshooting</a> · <a href="#build-for-windows">Build</a> · <a href="#how-to-play">How to Play</a> · <a href="#controls">Controls</a> · <a href="#game-logic">Game Logic</a> · <a href="#methodology">Methodology</a> · <a href="#team">Team</a> · <a href="#license">License</a>
+  <a href="#about-this-project">About</a> · <a href="#overview">Overview</a> · <a href="#preview">Preview</a> · <a href="#features">Features</a> · <a href="#play-on-windows">Download</a> · <a href="#setup-instructions">Setup</a> · <a href="#troubleshooting">Troubleshooting</a> · <a href="#build-for-windows">Build</a> · <a href="#how-to-play">How to Play</a> · <a href="#controls">Controls</a> · <a href="#game-logic">Game Logic</a> · <a href="#team">Team</a> · <a href="#license">License</a>
 </p>
 
 <p align="center"><em>A first-person game where you run an IT library and learn IT topics. Each patron asks about one topic. You find the book, give it, and answer a question about it.</em></p>
+
+## About This Project
+
+This project was developed for educational purposes as a game development project for a BSIT 2nd Year course, INTE 201: Programming 3 (Structured Programming), at university.
+
+### Development Methodology
+
+This project was developed through the lessons of the course. Intent-Driven Software Development and generative AI-assisted development backed up this work.
+
+The parts below describe the lessons, the two approaches, and the practices used to plan, build, and check the game. The [Development History](#development-history) shows the steps in order.
+
+#### Course Lessons
+
+Each lesson of the course has a part in the game:
+
+| Lesson | Where the game uses it |
+|---|---|
+| Introduction to C# Programming | All the game code is C#, in `Assets/_TechLib/Scripts`. |
+| Lesson 1: Flowchart, Algorithm and Pseudocode | The flowchart and the pseudocode in [Game Logic](#game-logic). |
+| Lesson 3: Data Types and Variables | `SaveData` keeps the score, the coins, and the streak as `int`, the fastest serve as `float`, IDs as `string`, and flags as `bool`. Enums such as `GameState` and `Category` name the states and the shelves. |
+| Lesson 4: Conditional Statements | An `if` statement in `LibraryGame.HandOver()` checks for the right book. A `switch` statement in `LibraryGame.Start()` restores the saved phase. |
+| Lesson 5: Iteration Statements | The catalog search `TopicDatabase.Search()` uses `foreach` and `while` loops. |
+| Lesson 6: Class and Objects | Classes such as `LibraryGame`, `ScoreSystem`, and `PatronNPC` run the game. Each topic is a `TopicData` object. |
+| Lesson 7: Inheritance and Polymorphism | `ThemeUpgrade` inherits from `Upgrade` and overrides `IsTheme`. `FireFlicker`, `FishSwim`, and `CatIdle` inherit from `IdleAnimation` and override `Animate()`. |
+| Lesson 8: Constructors | `FollowUp` and `TopicData` have overloaded constructors. The copy constructor `SaveData(SaveData)` calls `this()`, and `ThemeUpgrade` calls `base(...)`. |
+| Lesson 9: Structs and Interfaces | `SummaryLine` and `SpawnWeight` are structs. The desk, the catalog, the shelf signs, the shop board, the books, and the patrons use the `IInteractable` interface. |
+
+#### Intent-Driven Software Development
+
+Each step started with a written intent: what the player must be able to do, and how to see that it works. Then the step was built and checked against that intent in play tests. Read [Iterative and Incremental Development](#iterative-and-incremental-development) and [Testing and Quality Checks](#testing-and-quality-checks).
+
+#### Generative AI-Assisted Development
+
+Generative AI tools helped write and review the code and the documentation. Each change had a set intent, and each result was reviewed, played, and tested before the final decision. Each change went into Git as a reviewed commit.
+
+#### Iterative and Incremental Development
+
+The game was built in small steps. After each step, the game was complete and playable. Each step added one part:
+
+1. The patron loop, the saves, pause, and fullscreen.
+2. Touch controls for phones and tablets.
+3. Performance work: render-size limits and static batches.
+4. The cast of 14 patrons.
+5. The guided tutorial.
+6. The Admin Demo.
+
+Each step was played before the next one started. Problems found in play became fixes in the next step.
+
+#### Algorithm Design
+
+The flowchart and the pseudocode in [Game Logic](#game-logic) show the algorithm of the game. They use the symbols and the commands from Lesson 1 of the course. The code follows the same steps. Each step of the pseudocode has a part in the code:
+
+| Pseudocode step | Code |
+|---|---|
+| `READ score, coins, streak from saveFile` | `SaveSystem.Load()` |
+| `PRINT patronRequest` | `LibraryUI.ShowRequest()` |
+| `READ searchWord` | `TopicDatabase.Search()` |
+| `WHILE chosenBook <> topicBook` | `LibraryGame.HandOver()` |
+| `WHILE answer <> correctAnswer` | `LibraryUI.ShowFollowUp()` |
+| `COMPUTE points` | `ScoreSystem.CompletePatron()` |
+| `WRITE score, coins, streak to saveFile` | `SaveSystem.Save()` |
+
+#### Modular, Object-Oriented Design
+
+Each folder in `Scripts` has one job. Core runs the game. Data keeps the content. Gameplay makes the 3D world. Art makes the textures. UI makes the screens. Read [Project Structure](#project-structure) for each file.
+
+* **Interfaces:** the desk, the catalog computer, the shelf signs, the shop board, the books, and the patrons all use the `IInteractable` interface. The game finds the object that the player looks at and calls `Use()`. It does not need to know the type of the object.
+* **Encapsulation:** each class shows only the methods that other classes need. For example, other classes read the save data only through `SaveSystem`.
+* **Partial classes:** large classes are in more than one file, so each file stays easy to read. Examples are `LibraryWorld`, `LibraryUI`, and `TopicDatabase`.
+
+#### Data-Driven Content
+
+The topics, the patrons, the ranks, the badges, and the upgrades are data tables in `TopicDatabase`, `PatronCast`, and `Rewards`. The game logic reads the tables. To add a topic, you add one entry to the table. You do not change the logic.
+
+#### Procedural Generation
+
+The game makes its content in code when it starts. This includes the library room, the shelves and books, the patrons, the pixel-art textures, the UI frames, and the sounds. This gives:
+
+* A small download, because there are almost no image, model, or sound files.
+* One art style in all parts of the game.
+* Easy changes. One change in C# changes the asset everywhere.
+
+#### Version Control with Conventional Commits
+
+The project uses Git and GitHub. Each commit has one change and a message in the Conventional Commits format:
+
+* `feat`: a new feature, for example `feat(touch): add touch controls`.
+* `fix`: a bug fix, for example `fix(render): stop shelf z-fighting`.
+* `perf`: a performance improvement.
+* `refactor`: a change to the code that does not change the game.
+* `docs` and `chore`: the README and the repository files.
+
+The text in parentheses is the part of the game that changed.
+
+#### Continuous Delivery
+
+Each step of the game has a new web build. When a new web build is pushed to GitHub, Vercel deploys it automatically. Read [Deploy to Vercel](#deploy-to-vercel). The Windows build is a download in the GitHub releases. So the newest version is always available to play.
+
+#### Testing and Quality Checks
+
+The project has no automated unit tests. Each change is tested by hand:
+
+* **Play testing:** each new feature is played in the Unity editor and in the web build, with the mouse, the keyboard, and touch input.
+* **Performance soak test:** after a change, one session serves 30 patrons with all upgrades owned. Memory, object counts, and draw batches must stay flat. This test found a memory leak in the patron labels. The fix is in the history.
+* **Build checks:** each web build is started in a browser before it is pushed. This found a shader variant and collider types that the build removed. A base material in `Resources` and the file `link.xml` now keep them.
+* **Bug fixes:** each problem found becomes a `fix` or `perf` commit, for example the shelf z-fighting and the chandelier light flicker.
 
 ## Overview
 
@@ -553,7 +659,7 @@ The code keeps only a SHA-256 hash of the password. This is a lock for demos, no
 
 ## Game Logic
 
-The flowchart and the pseudocode show the loop for each patron, from the request to the points. They use the flowchart symbols and the pseudocode commands from our lesson on algorithms.
+The flowchart and the pseudocode show the loop for each patron, from the request to the points. They use the flowchart symbols and the pseudocode commands from the lesson on algorithms.
 
 ### Flowchart
 
@@ -601,82 +707,6 @@ END
 ```
 
 The symbol `<>` means "not equal". The bonuses follow the rules in [Points and Coins](#points-and-coins).
-
-## Methodology
-
-We used the methods below to plan, build, and check the game. The [Development History](#development-history) shows the steps in order.
-
-### Iterative and Incremental Development
-
-We built the game in small steps. After each step, the game was complete and playable. Each step added one part:
-
-1. The patron loop, the saves, pause, and fullscreen.
-2. Touch controls for phones and tablets.
-3. Performance work: render-size limits and static batches.
-4. The cast of 14 patrons.
-5. The guided tutorial.
-6. The Admin Demo.
-
-We played each step before we started the next one. Problems that we found became fixes in the next step.
-
-### Algorithm Design
-
-The flowchart and the pseudocode in [Game Logic](#game-logic) show the algorithm of the game. They use the symbols and the commands from our lesson on algorithms. The code follows the same steps. Each step of the pseudocode has a part in the code:
-
-| Pseudocode step | Code |
-|---|---|
-| `READ score, coins, streak from saveFile` | `SaveSystem.Load()` |
-| `PRINT patronRequest` | `LibraryUI.ShowRequest()` |
-| `READ searchWord` | `TopicDatabase.Search()` |
-| `WHILE chosenBook <> topicBook` | `LibraryGame.HandOver()` |
-| `WHILE answer <> correctAnswer` | `LibraryUI.ShowFollowUp()` |
-| `COMPUTE points` | `ScoreSystem.CompletePatron()` |
-| `WRITE score, coins, streak to saveFile` | `SaveSystem.Save()` |
-
-### Modular, Object-Oriented Design
-
-Each folder in `Scripts` has one job. Core runs the game. Data keeps the content. Gameplay makes the 3D world. Art makes the textures. UI makes the screens. Read [Project Structure](#project-structure) for each file.
-
-* **Interfaces:** the desk, the catalog computer, the shelf signs, the shop board, the books, and the patrons all use the `IInteractable` interface. The game finds the object that the player looks at and calls `Use()`. It does not need to know the type of the object.
-* **Encapsulation:** each class shows only the methods that other classes need. For example, other classes read the save data only through `SaveSystem`.
-* **Partial classes:** large classes are in more than one file, so each file stays easy to read. Examples are `LibraryWorld`, `LibraryUI`, and `TopicDatabase`.
-
-### Data-Driven Content
-
-The topics, the patrons, the ranks, the badges, and the upgrades are data tables in `TopicDatabase`, `PatronCast`, and `Rewards`. The game logic reads the tables. To add a topic, you add one entry to the table. You do not change the logic.
-
-### Procedural Generation
-
-The game makes its content in code when it starts. This includes the library room, the shelves and books, the patrons, the pixel-art textures, the UI frames, and the sounds. This gives:
-
-* A small download, because there are almost no image, model, or sound files.
-* One art style in all parts of the game.
-* Easy changes. One change in C# changes the asset everywhere.
-
-### Version Control with Conventional Commits
-
-We used Git and GitHub. Each commit has one change and a message in the Conventional Commits format:
-
-* `feat`: a new feature, for example `feat(touch): add touch controls`.
-* `fix`: a bug fix, for example `fix(render): stop shelf z-fighting`.
-* `perf`: a performance improvement.
-* `refactor`: a change to the code that does not change the game.
-* `docs` and `chore`: the README and the repository files.
-
-The text in parentheses is the part of the game that changed.
-
-### Continuous Delivery
-
-Each step of the game has a new web build. When we push the web build to GitHub, Vercel deploys it automatically. Read [Deploy to Vercel](#deploy-to-vercel). The Windows build is a download in the GitHub releases. So the newest version is always available to play.
-
-### Testing and Quality Checks
-
-The project has no automated unit tests. We test each change by hand:
-
-* **Play testing:** we play each new feature in the Unity editor and in the web build, with the mouse, the keyboard, and touch input.
-* **Performance soak test:** after a change, we serve 30 patrons in one session with all upgrades owned. Memory, object counts, and draw batches must stay flat. This test found a memory leak in the patron labels. The fix is in the history.
-* **Build checks:** we start each web build in a browser before we push it. This found a shader variant and collider types that the build removed. A base material in `Resources` and the file `link.xml` now keep them.
-* **Bug fixes:** each problem that we find becomes a `fix` or `perf` commit, for example the shelf z-fighting and the chandelier light flicker.
 
 ## Performance
 
